@@ -1,10 +1,10 @@
 # WASL NOX Chat Transport Security and Performance Plan
 
-Status: repository audit and implementation plan only; no runtime code, database schema, RLS, or production settings changed.
+Status: development-branch implementation and security plan; no production deployment, production Firestore rules, database schema, Supabase RLS, or financial data changed.
 Target branch: `cleanup-demo-content`
 Date: 2027-01-01
 
-## Verified current behavior
+## Pre-change audit findings
 
 - The Express HTTP server and WebSocket server share the same Node.js HTTP server at `/ws`.
 - The WebSocket connection currently starts with an empty server-side UID. The `auth:identify` event then accepts `uid`, display name, username, level, and avatar URL directly from the client and stores them in connection metadata. The server does not verify a Firebase ID token in this WebSocket handshake/event.

@@ -43,7 +43,14 @@ export const googleProvider = new GoogleAuthProvider();
 // Access to Firestore resources remains governed by the existing security rules.
 export const registerWithEmailPassword = async (email: string, password: string, displayName?: string) => {
   const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
-  if (displayName?.trim()) await updateProfile(credential.user, { displayName: displayName.trim() });
+  if (displayName?.trim()) {
+    try {
+      await updateProfile(credential.user, { displayName: displayName.trim() });
+    } catch (profileError) {
+      // Authentication already succeeded; onboarding lets the user set the display name.
+      console.warn('Firebase display-name profile update deferred:', profileError);
+    }
+  }
   return credential;
 };
 export const sendFirebasePasswordReset = (email: string) => sendPasswordResetEmail(auth, email.trim());

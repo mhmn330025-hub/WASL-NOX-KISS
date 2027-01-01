@@ -47,3 +47,16 @@ Branch reviewed: `cleanup-demo-content`
 5. Connect message persistence to the existing authoritative schema after reviewing the exact table/RPC contracts.
 6. Add rate limits, payload validation, observability, and automated tests.
 7. Run build, typecheck, tests, and realistic load tests before production approval.
+
+## Client-side WebSocket authentication contract — follow-up review
+
+Reviewed client files: `src/components/ChatModule.tsx`, `src/services/noxData.ts`, and `src/components/AuthGate.tsx`.
+
+- `ChatModule.tsx` opens `/ws` and, on `open`, sends `auth:identify` with UID, display name, and username only. It does not send an Authorization header (the browser WebSocket constructor does not support arbitrary request headers) or a token in the auth message.
+- The same handler sends `chat:subscribe` immediately after `auth:identify`, without waiting for a server-authenticated acknowledgement. The server must not accept the subscription until authentication succeeds.
+- `getClientAuthToken(sessionToken)` in `src/services/noxData.ts` returns the supplied session token first; only when none is supplied does it attempt `auth.currentUser?.getIdToken()`. This helper is used for HTTP calls, but is not currently used by the WebSocket connection.
+- Local registration/login in `AuthGate.tsx` receives a local API token and sets `authMode: 'local_api'`. Google sign-in calls the Firebase popup flow. Therefore the eventual WebSocket auth contract must explicitly distinguish Firebase ID tokens from local API session tokens; do not assume they are interchangeable or silently accept one as the other.
+- A compatible migration needs a deliberate token envelope/type (for example, an explicit auth mode plus token), server-side verification for each supported mode, and an authenticated acknowledgement before subscribing. For Firebase mode, obtain a fresh Firebase ID token from the signed-in Firebase user. For local API mode, verify the existing local session using the server's existing session mechanism. Keep current login behavior unchanged until both modes and all WebSocket consumers (chat, live, and kiss) are tested.
+- Do not pass client-supplied UID/profile/role fields as identity proof. After verification, derive identity and trusted fields on the server. Do not add a permissive fallback for missing or invalid tokens.
+
+This follow-up is a code-contract review only. No source code, authentication behavior, database, Firebase configuration, secrets, or production settings were changed.

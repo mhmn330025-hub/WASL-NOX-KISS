@@ -6,7 +6,7 @@ import {
   assertFails,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 
 const projectId = 'demo-wasl-nox-rules';
 let env: RulesTestEnvironment;
@@ -128,6 +128,7 @@ test('unverified authenticated members can read and send chat messages, but non-
 
   assert.equal((await getDoc(doc(memberDb, 'conversations/conversation-1'))).exists(), true);
   assert.equal((await getDoc(doc(memberDb, 'conversations/conversation-1/members/new-user'))).exists(), true);
+  await updateDoc(doc(memberDb, 'conversations/conversation-1/members/new-user'), { muted: true });
   assert.equal((await getDoc(doc(memberDb, 'conversations/conversation-1/messages/message-1'))).exists(), true);
 
   await setDoc(doc(memberDb, 'conversations/conversation-1/messages/message-2'), {
@@ -144,6 +145,7 @@ test('unverified authenticated members can read and send chat messages, but non-
     email_verified: false,
   }).firestore();
   await assertFails(getDoc(doc(outsiderDb, 'conversations/conversation-1')));
+  await assertFails(updateDoc(doc(outsiderDb, 'conversations/conversation-1/members/new-user'), { muted: false }));
   await assertFails(getDoc(doc(outsiderDb, 'conversations/conversation-1/messages/message-1')));
   await assertFails(setDoc(doc(outsiderDb, 'conversations/conversation-1/messages/forged'), {
     senderUid: 'outsider',

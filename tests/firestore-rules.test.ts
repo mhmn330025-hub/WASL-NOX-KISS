@@ -139,6 +139,15 @@ test('unverified authenticated members can read and send chat messages, but non-
     createdAt: serverTimestamp(),
   });
   assert.equal((await getDoc(doc(memberDb, 'conversations/conversation-1/messages/message-2'))).exists(), true);
+  await setDoc(doc(memberDb, 'conversations/conversation-1/members/invited-user'), {
+    userId: 'invited-user',
+    displayName: 'Invited User',
+    username: 'inviteduser',
+    role: 'member',
+    joinedAt: serverTimestamp(),
+  });
+  assert.equal((await getDoc(doc(memberDb, 'conversations/conversation-1/members/invited-user'))).exists(), true);
+
 
   const outsiderDb = env.authenticatedContext('outsider', {
     email: 'outsider@example.test',

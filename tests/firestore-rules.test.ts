@@ -20,7 +20,9 @@ before(async () => {
 });
 
 beforeEach(async () => env.clearFirestore());
-after(async () => env.cleanup());
+after(async () => {
+  if (env) await env.cleanup();
+});
 
 test('unauthenticated clients cannot read user, private, wallet, or NOX ID documents', async () => {
   const db = env.unauthenticatedContext().firestore();

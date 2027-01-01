@@ -203,7 +203,6 @@ export async function syncFirebaseUserToFirestore(
   const uid = fbUser.uid;
   const userPublicRef = doc(db, 'users_public', uid);
   const userPrivateRef = doc(db, 'users_private', uid);
-  const walletRef = doc(db, 'wallets', uid);
 
   let isAdmin = fbUser.email === ADMIN_BOOTSTRAP_EMAIL && fbUser.emailVerified;
   if (!isAdmin) {
@@ -331,24 +330,8 @@ export async function syncFirebaseUserToFirestore(
         notifyRecharge: true,
         updatedAt: serverTimestamp(),
       });
-      await setDoc(walletRef, {
-        uid,
-        balanceNxc: 100,
-        totalEarnedNxc: 100,
-        totalSpentNxc: 0,
-        earningsDiamonds: 0,
-        withdrawnNxc: 0,
-        updatedAt: serverTimestamp(),
-      });
-      await addDoc(collection(db, 'wallet_transactions'), {
-        uid,
-        type: 'welcome_bonus',
-        amountNxc: 100,
-        direction: 'credit',
-        idempotencyKey: `welcome_${uid}`,
-        note: 'مكافأة ترحيبية عند إنشاء الحساب الموحد',
-        createdAt: serverTimestamp(),
-      });
+      // Wallet creation and welcome credits are intentionally disabled in the client.
+      // A trusted, idempotent server-side grant flow must be implemented before wallets are provisioned.
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `users_public/${uid}`);
     }

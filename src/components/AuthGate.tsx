@@ -304,31 +304,22 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
             أنشئ حسابك بالمعرف الخاص بك، واستمتع بالمنشورات والحالات اليومية والفيديوهات القصيرة والدردشة الصوتية والمرئية والغرف التفاعلية بخصوصية كاملة.
           </p>
 
-          <div className="relative rounded-3xl overflow-hidden border border-[var(--nox-border)] aspect-[16/10] shadow-lg">
-            <img
-              src={NOX_ASSETS.cover}
-              alt="منصة NOX"
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/35 to-transparent flex items-end p-6">
-              <div className="grid grid-cols-3 gap-4 w-full text-sm">
-                <div>
-                  <div className="font-mono-num text-xl font-bold text-amber-400">NOX ID</div>
-                  <div className="text-white/85 text-xs">معرّف باختيارك</div>
-                </div>
-                <div>
-                  <div className="font-mono-num text-xl font-bold text-[#F56040]">100</div>
-                  <div className="text-white/85 text-xs">غرفة تفاعلية</div>
-                </div>
-                <div>
-                  <div className="font-mono-num text-xl font-bold text-white">0 PII</div>
-                  <div className="text-white/85 text-xs">خصوصية تامة</div>
-                </div>
+          <div className="rounded-3xl overflow-hidden border border-[var(--nox-border)] bg-gradient-to-br from-slate-950 via-slate-900 to-[#4a1740] min-h-[190px] flex items-end p-6 shadow-lg">
+            <div className="grid grid-cols-3 gap-4 w-full text-sm">
+              <div>
+                <div className="font-mono-num text-xl font-bold text-amber-400">NOX ID</div>
+                <div className="text-white/85 text-xs">معرّف باختيارك</div>
+              </div>
+              <div>
+                <div className="font-mono-num text-xl font-bold text-[#F56040]">100</div>
+                <div className="text-white/85 text-xs">غرفة تفاعلية</div>
+              </div>
+              <div>
+                <div className="font-mono-num text-xl font-bold text-white">0 PII</div>
+                <div className="text-white/85 text-xs">خصوصية تامة</div>
               </div>
             </div>
-          </div>
-        </section>
+          </div>        </section>
 
         {/* Auth Card */}
         <section className="lg:col-span-7">

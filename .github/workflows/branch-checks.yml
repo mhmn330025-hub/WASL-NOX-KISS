@@ -17,7 +17,7 @@ jobs:
   validate:
     name: Build, typecheck, and tests
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 25
     steps:
       - name: Check out source
         uses: actions/checkout@v4
@@ -28,11 +28,17 @@ jobs:
           node-version: 22
           cache: npm
 
+      - name: Set up Java 21 for Firestore Emulator
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Install Firestore rules test dependency
-        run: npm install --no-save --package-lock=false --legacy-peer-deps @firebase/rules-unit-testing@5.0.2
+      - name: Install pinned Firestore emulator test tools
+        run: npm install --no-save --package-lock=false --legacy-peer-deps firebase-tools@14.22.0 @firebase/rules-unit-testing@5.0.2
 
       - name: TypeScript typecheck
         run: npm run lint
@@ -40,5 +46,5 @@ jobs:
       - name: Production build
         run: npm run build
 
-      - name: Test suite
-        run: npm test
+      - name: Test suite (Firestore Emulator)
+        run: npx firebase emulators:exec --only firestore --project demo-wasl-nox-rules "npm test"

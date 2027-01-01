@@ -902,7 +902,7 @@ service cloud.firestore {
         allow create: if isValidId(convId) && isValidId(userId) && isSignedIn()
           && isValidConversationMember(incoming())
           && existsAfter(/databases/$(database)/documents/conversations/$(convId))
-          && (userId == request.auth.uid || getAfter(/databases/$(database)/documents/conversations/$(convId)).data.createdBy == request.auth.uid)
+          && getAfter(/databases/$(database)/documents/conversations/$(convId)).data.createdBy == request.auth.uid
           && incoming().userId == userId
           && incoming().joinedAt == request.time;
         allow update: if isValidId(convId) && isValidId(userId) && isSignedIn() && request.auth.uid == userId

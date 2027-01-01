@@ -48,3 +48,11 @@ Date: 2027-01-01
 6. Secure typing, edits, view-once, and call signaling using the same authorization boundary.
 7. Add shared Redis fanout/presence when the app is ready to run multiple server instances.
 8. Run progressive load and failure-recovery tests before deployment.
+
+## Scoped Firestore rules change (development branch only)
+
+- The conversation document, member-document read/create/list operations, and message read/create/update/delete operations now require a signed-in Firebase user plus the existing conversation-membership and field-validation checks; they no longer require `email_verified == true`.
+- A user may update only their own conversation-member `muted` boolean while signed in. The rule still restricts the update to that one field and does not allow editing another member's record.
+- `isVerifiedUser()`, `isOwner()`, and `isAdmin()` remain unchanged globally. User-private records, wallet/ledger, rewards, NOX IDs, administrative actions, and all other non-chat rules retain their existing verification requirements.
+- Emulator tests now cover an unverified member reading and sending a message, an unverified non-member being denied, another user's mute setting being protected, and the existing private/wallet/NOX ID restrictions.
+- This change is committed only to `cleanup-demo-content`. It has not been deployed to Firebase production. The emulator/CI result must be checked before treating the rules as validated.

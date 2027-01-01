@@ -878,16 +878,16 @@ service cloud.firestore {
 
     // NOX CHAT (Master Gate on conversation membership, creator, or bounded participantUids)
     match /conversations/{convId} {
-      allow get: if isValidId(convId) && isVerifiedUser() && isConversationParticipant(convId);
-      allow list: if isVerifiedUser() && (
+      allow get: if isValidId(convId) && isSignedIn() && isConversationParticipant(convId);
+      allow list: if isSignedIn() && (
         resource.data.createdBy == request.auth.uid ||
         ('participantUids' in resource.data && request.auth.uid in resource.data.participantUids)
       );
-      allow create: if isValidId(convId) && isVerifiedUser() && isValidConversation(incoming())
+      allow create: if isValidId(convId) && isSignedIn() && isValidConversation(incoming())
         && incoming().createdBy == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
-      allow update: if isValidId(convId) && isVerifiedUser() && isValidConversation(incoming())
+      allow update: if isValidId(convId) && isSignedIn() && isValidConversation(incoming())
         && isConversationParticipant(convId)
         && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
@@ -895,11 +895,11 @@ service cloud.firestore {
         && incoming().diff(existing()).affectedKeys().hasOnly(['lastMessage', 'updatedAt', 'title']);
 
       match /members/{userId} {
-        allow get: if isValidId(convId) && isValidId(userId) && isVerifiedUser()
+        allow get: if isValidId(convId) && isValidId(userId) && isSignedIn()
           && (userId == request.auth.uid || isConversationParticipant(convId));
-        allow list: if isValidId(convId) && isVerifiedUser()
+        allow list: if isValidId(convId) && isSignedIn()
           && isConversationParticipant(convId);
-        allow create: if isValidId(convId) && isValidId(userId) && isVerifiedUser()
+        allow create: if isValidId(convId) && isValidId(userId) && isSignedIn()
           && isValidConversationMember(incoming())
           && existsAfter(/databases/$(database)/documents/conversations/$(convId))
           && (userId == request.auth.uid || getAfter(/databases/$(database)/documents/conversations/$(convId)).data.createdBy == request.auth.uid)
@@ -914,16 +914,16 @@ service cloud.firestore {
       }
 
       match /messages/{messageId} {
-        allow get: if isValidId(convId) && isValidId(messageId) && isVerifiedUser()
+        allow get: if isValidId(convId) && isValidId(messageId) && isSignedIn()
           && isConversationParticipant(convId);
-        allow list: if isValidId(convId) && isVerifiedUser()
+        allow list: if isValidId(convId) && isSignedIn()
           && isConversationParticipant(convId);
-        allow create: if isValidId(convId) && isValidId(messageId) && isVerifiedUser()
+        allow create: if isValidId(convId) && isValidId(messageId) && isSignedIn()
           && isValidConversationMessage(incoming())
           && isConversationParticipant(convId)
           && incoming().senderUid == request.auth.uid
           && incoming().createdAt == request.time;
-        allow update: if isValidId(convId) && isValidId(messageId) && isVerifiedUser()
+        allow update: if isValidId(convId) && isValidId(messageId) && isSignedIn()
           && isValidConversationMessage(incoming())
           && isConversationParticipant(convId)
           && incoming().senderUid == existing().senderUid
@@ -944,7 +944,7 @@ service cloud.firestore {
               && incoming().viewedOnceBy == request.auth.uid
               && incoming().viewedOnceAt == request.time)
           );
-        allow delete: if isValidId(convId) && isValidId(messageId) && (isAdmin() || (isVerifiedUser() && existing().senderUid == request.auth.uid));
+        allow delete: if isValidId(convId) && isValidId(messageId) && (isAdmin() || (isSignedIn() && existing().senderUid == request.auth.uid));
       }
     }
 

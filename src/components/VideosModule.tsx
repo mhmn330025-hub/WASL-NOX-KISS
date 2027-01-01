@@ -79,125 +79,6 @@ const LIVE_CATEGORY_LABELS: Record<NoxLiveCategory, string> = {
   vip: 'سهرات VIP',
 };
 
-const DEFAULT_SHOWCASE_VIDEOS: NoxVideo[] = [
-  {
-    id: 'showcase_1',
-    authorUid: 'nox_official',
-    authorUsername: 'nox_studio',
-    authorName: 'استوديو نوكس',
-    authorAvatar: NOX_ASSETS.emblem,
-    title: 'جولة مسائية في شوارع المدينة الحديثة',
-    description: 'لقطات عمودية بدقة عالية ومؤثرات صوتية نقية داخل NOX VIDEOS.',
-    posterUrl: NOX_ASSETS.reelCity,
-    soundTitle: 'إيقاع المدينة الليلي — NOX Sound',
-    hashtags: ['#نوكس', '#تصوير_ليلي'],
-    visibility: 'public',
-    durationSec: 28,
-    likesCount: 142,
-    commentsCount: 2,
-    viewsCount: 1240,
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'showcase_2',
-    authorUid: 'nox_creator',
-    authorUsername: 'sara_audio',
-    authorName: 'سارة للبودكاست',
-    authorAvatar: NOX_ASSETS.emblem,
-    title: 'كواليس تسجيل البودكاست وإضاءة الاستوديو',
-    description: 'كيف تجهز مساحة التصوير لصناعة فيديوهات قصيرة احترافية.',
-    posterUrl: NOX_ASSETS.reelStudio,
-    soundTitle: 'نغمة الاستوديو الدافئة',
-    hashtags: ['#بودكاست', '#صناعة_المحتوى'],
-    visibility: 'public',
-    durationSec: 45,
-    likesCount: 98,
-    commentsCount: 1,
-    viewsCount: 890,
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'showcase_3',
-    authorUid: 'nox_live_crew',
-    authorUsername: 'nox_vibes',
-    authorName: 'ليالي نوكس',
-    authorAvatar: NOX_ASSETS.emblem,
-    title: 'أجواء السهرات المباشرة والموسيقى الحية ⚡',
-    description: 'مرر للأعلى والأسفل للتنقل السلس بين المقاطع مثل تيك توك تماماً.',
-    posterUrl: NOX_ASSETS.liveStage,
-    soundTitle: 'NOX Night Mix — DJ Kareem',
-    hashtags: ['#ريلز', '#تفاعل', '#نوكس'],
-    visibility: 'public',
-    durationSec: 32,
-    likesCount: 264,
-    commentsCount: 1,
-    viewsCount: 3150,
-    createdAt: new Date().toISOString(),
-  },
-  {
-    id: 'showcase_4',
-    authorUid: 'nox_vip_creator',
-    authorUsername: 'vip_exclusive',
-    authorName: 'كواليس VIP الحصرية',
-    authorAvatar: NOX_ASSETS.emblem,
-    title: 'جلسة تصوير وكواليس خاصة للأعضاء الداعمين 👑',
-    description: 'محتوى حصري مقفول — يفتح مباشرة بعد الدفع بعملة NXC.',
-    posterUrl: NOX_ASSETS.kissPalaceBackdrop,
-    soundTitle: 'VIP Golden Beats — NOX Exclusive',
-    hashtags: ['#حصري', '#VIP', '#نوكس'],
-    visibility: 'public',
-    durationSec: 40,
-    isPaid: true,
-    priceNxc: 25,
-    unlocksCount: 18,
-    likesCount: 412,
-    commentsCount: 0,
-    viewsCount: 2840,
-    createdAt: new Date().toISOString(),
-  },
-];
-
-const INITIAL_SHOWCASE_COMMENTS: Record<string, NoxComment[]> = {
-  showcase_1: [
-    {
-      id: 'sc_c1',
-      authorUid: 'nox_fan_1',
-      authorName: 'عمر خالد',
-      authorUsername: 'omar_k',
-      content: 'إضاءة ليلية ممتازة وجودة تصوير احترافية!',
-      createdAt: new Date(Date.now() - 25 * 60000).toISOString(),
-    },
-    {
-      id: 'sc_c2',
-      authorUid: 'nox_fan_2',
-      authorName: 'ليلى حسن',
-      authorUsername: 'laila_h',
-      content: 'المؤثرات الصوتية متناسقة جداً مع المشهد ⚡',
-      createdAt: new Date(Date.now() - 10 * 60000).toISOString(),
-    },
-  ],
-  showcase_2: [
-    {
-      id: 'sc_c3',
-      authorUid: 'nox_fan_3',
-      authorName: 'طارق منصور',
-      authorUsername: 'tarek_m',
-      content: 'محتوى مفيد جداً لصناع البودكاست العرب.',
-      createdAt: new Date(Date.now() - 15 * 60000).toISOString(),
-    },
-  ],
-  showcase_3: [
-    {
-      id: 'sc_c4',
-      authorUid: 'nox_fan_4',
-      authorName: 'نور القمر',
-      authorUsername: 'noor_q',
-      content: 'التنقل السريع بين الريلز صار رائع جداً 🔥',
-      createdAt: new Date(Date.now() - 8 * 60000).toISOString(),
-    },
-  ],
-};
-
 function formatCompactCount(n: number): string {
   if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
   if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
@@ -213,7 +94,7 @@ export function VideosModule({
   onRewardsRefresh,
   initialTab = 'for_you',
 }: VideosModuleProps) {
-  const [videos, setVideos] = useState<NoxVideo[]>(DEFAULT_SHOWCASE_VIDEOS);
+  const [videos, setVideos] = useState<NoxVideo[]>([]);
   const [liveSessions, setLiveSessions] = useState<NoxLiveSession[]>([]);
   const [feedTab, setFeedTab] = useState<'for_you' | 'following' | 'live'>(initialTab);
   const [liveFilter, setLiveFilter] = useState<'all' | 'group' | 'solo' | 'pk' | 'locked'>('all');
@@ -251,7 +132,7 @@ export function VideosModule({
 
   // TikTok Comments Drawer State
   const [commentsOpen, setCommentsOpen] = useState(false);
-  const [commentsMap, setCommentsMap] = useState<Record<string, NoxComment[]>>(INITIAL_SHOWCASE_COMMENTS);
+  const [commentsMap, setCommentsMap] = useState<Record<string, NoxComment[]>>({});
   const [commentDraft, setCommentDraft] = useState('');
   const [loadingComments, setLoadingComments] = useState(false);
   const [showGiftTray, setShowGiftTray] = useState(false);
@@ -315,7 +196,7 @@ export function VideosModule({
     try {
       const list = await fetchVideosFeed();
       if (list.length > 0) {
-        setVideos([...list, ...DEFAULT_SHOWCASE_VIDEOS]);
+        setVideos(list);
       }
     } catch (err) {
       console.error(err);

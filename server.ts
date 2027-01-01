@@ -4264,7 +4264,7 @@ app.post('/api/v1/live/:id/end', async (req: Request, res: Response) => {
 // HTTP Server + WebSocket Real-Time Engine (/ws)
 // ---------------------------------------------------------------------------
 const server = http.createServer(app);
-const wss = new WebSocketServer({ server, path: '/ws' });
+const wss = new WebSocketServer({ server, path: '/ws', maxPayload: 512 * 1024 });
 
 interface WsClientMeta {
   ws: WebSocket;
@@ -4276,6 +4276,47 @@ interface WsClientMeta {
   kissRoomId: string | null;
   liveSessionId: string | null;
   chatConvId: string | null;
+  authToken: string | null;
+  authMode: 'firebase' | 'local' | null;
+  chatMembershipVerifiedAt: number;
+}
+
+async function verifyWsChatMembership(meta: WsClientMeta, convId: string): Promise<boolean> {
+  if (!meta.uid || meta.authMode !== 'firebase' || !meta.authToken) return false;
+  if (!/^[a-zA-Z0-9_\\-]{1,128}$/.test(convId)) return false;
+  if (meta.chatConvId === convId && Date.now() - meta.chatMembershipVerifiedAt < 10_000) return true;
+
+  const cfg = getFirebaseAppletConfig();
+  if (!cfg.projectId || !cfg.firestoreDatabaseId) return false;
+
+  try {
+    const member = await fetchFirestoreRestDoc(
+      cfg.projectId,
+      cfg.firestoreDatabaseId,
+      `conversations/${convId}/members/${meta.uid}`,
+      meta.authToken,
+    );
+    let allowed = member.status === 200 && member.data?.userId === meta.uid;
+
+    if (!allowed) {
+      const conversation = await fetchFirestoreRestDoc(
+        cfg.projectId,
+        cfg.firestoreDatabaseId,
+        `conversations/${convId}`,
+        meta.authToken,
+      );
+      const data = conversation.data;
+      const participants = Array.isArray(data?.participantUids) ? data.participantUids : [];
+      allowed = conversation.status === 200 && (
+        data?.createdBy === meta.uid || participants.includes(meta.uid)
+      );
+    }
+
+    if (allowed) meta.chatMembershipVerifiedAt = Date.now();
+    return allowed;
+  } catch {
+    return false;
+  }
 }
 
 const wsClients = new Set<WsClientMeta>();
@@ -4464,10 +4505,13 @@ wss.on('connection', (ws) => {
     kissRoomId: null,
     liveSessionId: null,
     chatConvId: null,
+    authToken: null,
+    authMode: null,
+    chatMembershipVerifiedAt: 0,
   };
   wsClients.add(meta);
 
-  ws.on('message', (raw) => {
+  ws.on('message', async (raw) => {
     let msg: Record<string, unknown>;
     try {
       msg = JSON.parse(String(raw));
@@ -4475,33 +4519,55 @@ wss.on('connection', (ws) => {
       return;
     }
 
-    const eventId = typeof msg.eventId === 'string' ? msg.eventId : '';
-    if (eventId) {
-      if (processedWsEvents.has(eventId)) return; // Prevent duplicate sensitive event execution
-      processedWsEvents.add(eventId);
-      if (processedWsEvents.size > 20000) processedWsEvents.clear();
-    }
-
     const type = String(msg.type || '');
     if (type === 'auth:identify') {
-      meta.uid = String(msg.uid || '').slice(0, 128);
-      meta.displayName = String(msg.displayName || 'مستخدم').slice(0, 80);
-      meta.username = String(msg.username || 'user').slice(0, 40);
-      meta.level = Number(msg.level || 1) || 1;
-      meta.avatarUrl = typeof msg.avatarUrl === 'string' && msg.avatarUrl.trim() ? msg.avatarUrl.slice(0, 250000) : undefined;
-      if (meta.kissRoomId && meta.uid) {
-        const activeRoom = kissRooms.get(meta.kissRoomId);
-        const seated = activeRoom?.players.get(meta.uid);
-        if (activeRoom && seated) {
-          seated.displayName = meta.displayName;
-          seated.username = meta.username;
-          seated.level = meta.level;
-          if (meta.avatarUrl) seated.avatarUrl = meta.avatarUrl;
-          broadcastRoomState(activeRoom);
-        }
+      if (meta.uid) {
+        ws.send(JSON.stringify({ event: 'auth:error', error: 'الاتصال موثق بالفعل.' }));
+        return;
       }
-      ws.send(JSON.stringify({ event: 'auth:identified', uid: meta.uid }));
+      const idToken = typeof msg.idToken === 'string' ? msg.idToken.trim() : '';
+      if (!idToken || idToken.length > 10000) {
+        ws.send(JSON.stringify({ event: 'auth:error', error: 'رمز الدخول غير صالح.' }));
+        return;
+      }
+
+      const verified = await verifyAnyUserRequest({
+        headers: { authorization: `Bearer ${idToken}` },
+      } as Request);
+      if (!verified.ok || !verified.uid) {
+        ws.send(JSON.stringify({ event: 'auth:error', error: 'انتهت صلاحية جلسة الدخول أو أنها غير صالحة.' }));
+        ws.close(1008, 'Authentication failed');
+        return;
+      }
+
+      const localSession = sessionsByTokenHash.get(hashToken(idToken));
+      const localAccount = localSession ? accountsByUid.get(localSession.uid) : undefined;
+      meta.uid = verified.uid;
+      meta.displayName = (verified.displayName || localAccount?.displayName || 'عضو نوكس').slice(0, 80);
+      meta.username = (verified.username || localAccount?.username || 'user').slice(0, 40);
+      meta.level = localAccount?.level || 1;
+      meta.authToken = idToken;
+      meta.authMode = localSession ? 'local' : 'firebase';
+
+      ws.send(JSON.stringify({ event: 'auth:ok', uid: meta.uid }));
       return;
+    }
+
+    if (!meta.uid || !meta.authToken) {
+      ws.send(JSON.stringify({ event: 'auth:error', error: 'يجب توثيق الاتصال أولاً.' }));
+      return;
+    }
+
+    if (!checkRateLimit(`ws:${meta.uid}`, 600, 60_000)) {
+      ws.send(JSON.stringify({ event: 'ws:error', error: 'طلبات كثيرة جداً، حاول بعد قليل.' }));
+      return;
+    }
+
+    const eventId = typeof msg.eventId === 'string' ? msg.eventId : '';
+    if (eventId) {
+      if (processedWsEvents.has(eventId)) return;
+      processedWsEvents.add(eventId);
+      if (processedWsEvents.size > 20000) processedWsEvents.clear();
     }
 
     // NOX KISS Room Events (Bottle Spin + Arcade + Live Player Cards)
@@ -5364,8 +5430,24 @@ wss.on('connection', (ws) => {
 
     // NOX CHAT Real-Time Events (Typing, Messages, Agora Calls)
     if (type === 'chat:subscribe') {
-      meta.chatConvId = String(msg.convId || '').slice(0, 128);
+      const convId = String(msg.convId || '').slice(0, 128);
+      if (!(await verifyWsChatMembership(meta, convId))) {
+        meta.chatConvId = null;
+        ws.send(JSON.stringify({ event: 'chat:error', error: 'ليس لديك صلاحية الوصول إلى هذه المحادثة.' }));
+        return;
+      }
+      meta.chatConvId = convId;
+      meta.chatMembershipVerifiedAt = Date.now();
+      ws.send(JSON.stringify({ event: 'chat:subscribed', convId }));
       return;
+    }
+
+    if (type.startsWith('chat:') && meta.chatConvId) {
+      if (!(await verifyWsChatMembership(meta, meta.chatConvId))) {
+        meta.chatConvId = null;
+        ws.send(JSON.stringify({ event: 'chat:error', error: 'انتهت صلاحية الوصول إلى المحادثة.' }));
+        return;
+      }
     }
 
     if (type === 'chat:typing' && meta.chatConvId && meta.uid) {

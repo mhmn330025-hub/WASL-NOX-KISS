@@ -1,0 +1,23 @@
+# Cloudflare Workers & Durable Objects Preparation Configuration
+# Fill account_id and resource IDs only when connecting to a Cloudflare account.
+name = "nox-realtime-edge"
+main = "worker.ts"
+compatibility_date = "2026-03-01"
+
+[vars]
+APP_NAME = "NOX Platform"
+ALLOWED_ORIGINS = "*"
+
+[durable_objects]
+bindings = [
+  { name = "NOX_KISS_ROOM_DO", class_name = "NoxKissRoomDO" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["NoxKissRoomDO"]
+
+# Optional Cloudflare R2 Media Storage Binding (uncomment when bucket is provisioned)
+# [[r2_buckets]]
+# binding = "NOX_MEDIA_BUCKET"
+# bucket_name = "nox-media-storage"

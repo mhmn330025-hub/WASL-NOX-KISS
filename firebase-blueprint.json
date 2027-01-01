@@ -1,0 +1,566 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Public unified NOX profile without PII",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "noxId": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_\\-]+$" },
+        "username": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "bio": { "type": "string", "maxLength": 300 },
+        "avatarUrl": { "type": "string", "maxLength": 500 },
+        "coverUrl": { "type": "string", "maxLength": 500 },
+        "level": { "type": "integer" },
+        "xp": { "type": "integer" },
+        "activeFrame": { "type": "string", "maxLength": 40 },
+        "ownedFrames": { "type": "array" },
+        "vipTier": { "type": "integer" },
+        "vipExpiresAt": { "type": "string", "format": "date-time" },
+        "supporterXp": { "type": "integer" },
+        "charmXp": { "type": "integer" },
+        "verified": { "type": "boolean" },
+        "showGender": { "type": "boolean" },
+        "gender": { "type": "string", "enum": ["male", "female"] },
+        "isAdult": { "type": "boolean" },
+        "followersCount": { "type": "integer" },
+        "followingCount": { "type": "integer" },
+        "friendsCount": { "type": "integer" },
+        "giftsReceivedCount": { "type": "integer" },
+        "giftsSentCount": { "type": "integer" },
+        "isBanned": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "displayName", "level", "xp", "verified", "isBanned", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user PII, age, gender, and privacy settings",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "noxId": { "type": "string", "minLength": 3, "maxLength": 24 },
+        "email": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 40 },
+        "birthDate": { "type": "string", "maxLength": 20 },
+        "calculatedAge": { "type": "integer" },
+        "gender": { "type": "string", "enum": ["male", "female"] },
+        "allowPhoneSearch": { "type": "boolean" },
+        "showGender": { "type": "boolean" },
+        "noxIdLastChangedAt": { "type": "string", "format": "date-time" },
+        "privacyComments": { "type": "string", "enum": ["everyone", "friends", "nobody"] },
+        "privacyMessages": { "type": "string", "enum": ["everyone", "friends", "nobody"] },
+        "privacyGifts": { "type": "string", "enum": ["public", "private"] },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "privacyComments", "privacyMessages", "privacyGifts", "updatedAt"]
+    },
+    "NoxIdClaim": {
+      "title": "NoxIdClaim",
+      "description": "Unique NOX ID reservation record enforcing global uniqueness",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "noxId": { "type": "string", "minLength": 3, "maxLength": 24, "pattern": "^[a-z0-9_\\-]+$" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "noxId", "createdAt", "updatedAt"]
+    },
+    "PhoneSearchIndex": {
+      "title": "PhoneSearchIndex",
+      "description": "Privacy-preserving SHA-256 phone lookup index without raw phone PII",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "enabled": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "enabled", "updatedAt"]
+    },
+    "FriendRequest": {
+      "title": "FriendRequest",
+      "description": "User friend request workflow independent from follow and chat",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "senderUsername": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "senderNoxId": { "type": "string", "maxLength": 24 },
+        "senderAvatar": { "type": "string", "maxLength": 500 },
+        "targetUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "targetUsername": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["pending", "accepted", "rejected"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "senderUsername", "targetUid", "targetName", "targetUsername", "status", "createdAt", "updatedAt"]
+    },
+    "AdminMember": {
+      "title": "AdminMember",
+      "description": "RBAC admin user record",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "email": { "type": "string", "maxLength": 200 },
+        "role": { "type": "string", "enum": ["super_admin", "admin", "financial_admin", "content_moderator", "live_moderator", "game_moderator", "support_agent"] },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "role", "active", "createdAt"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Social post for NOX HOME and NOX POSTS",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUsername": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "module": { "type": "string", "enum": ["home", "posts"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "mediaUrl": { "type": "string", "maxLength": 500 },
+        "mediaType": { "type": "string", "enum": ["none", "image", "video"] },
+        "visibility": { "type": "string", "enum": ["public", "friends", "private"] },
+        "pollQuestion": { "type": "string", "maxLength": 160 },
+        "pollOptions": { "type": "array" },
+        "pollCounts": { "type": "array" },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "sharesCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorUsername", "authorName", "module", "content", "mediaType", "visibility", "likesCount", "commentsCount", "sharesCount", "createdAt", "updatedAt"]
+    },
+    "Video": {
+      "title": "Video",
+      "description": "Short-form vertical video for NOX VIDEOS",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUsername": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "description": { "type": "string", "maxLength": 1000 },
+        "posterUrl": { "type": "string", "maxLength": 500 },
+        "videoUrl": { "type": "string", "maxLength": 500 },
+        "soundTitle": { "type": "string", "maxLength": 120 },
+        "visibility": { "type": "string", "enum": ["public", "friends", "private"] },
+        "isPaid": { "type": "boolean" },
+        "priceNxc": { "type": "integer" },
+        "unlocksCount": { "type": "integer" },
+        "likesCount": { "type": "integer" },
+        "commentsCount": { "type": "integer" },
+        "viewsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorUsername", "authorName", "title", "posterUrl", "visibility", "likesCount", "commentsCount", "viewsCount", "createdAt"]
+    },
+    "VideoUnlock": {
+      "title": "VideoUnlock",
+      "description": "Purchase receipt unlocking a paid reel video for a buyer",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "videoId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "amountNxc": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "videoId", "authorUid", "amountNxc", "createdAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "24-hour daily photo, video, or text status for NOX HOME and NOX CHAT",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorUsername": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "authorName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kind": { "type": "string", "enum": ["text", "image", "video"] },
+        "text": { "type": "string", "maxLength": 600 },
+        "bgStyle": { "type": "string", "maxLength": 40 },
+        "mediaUrl": { "type": "string", "maxLength": 500 },
+        "visibility": { "type": "string", "enum": ["public", "friends"] },
+        "viewsCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorUsername", "authorName", "kind", "visibility", "viewsCount", "createdAt", "expiresAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "NOX CHAT conversation header",
+      "type": "object",
+      "properties": {
+        "type": { "type": "string", "enum": ["direct", "group"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "participantUids": { "type": "array", "description": "Bounded participant UIDs (max 50)" },
+        "lastMessage": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["type", "title", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ConversationMessage": {
+      "title": "ConversationMessage",
+      "description": "NOX CHAT message supporting text edits and view-once media",
+      "type": "object",
+      "properties": {
+        "senderUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "senderName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "kind": { "type": "string", "enum": ["text", "image", "audio", "post_share", "gift"] },
+        "content": { "type": "string", "minLength": 1, "maxLength": 2000 },
+        "attachmentUrl": { "type": "string", "maxLength": 500 },
+        "replyToId": { "type": "string", "maxLength": 128 },
+        "readByCount": { "type": "integer" },
+        "viewOnce": { "type": "boolean" },
+        "viewedOnceBy": { "type": "string", "maxLength": 128 },
+        "viewedOnceAt": { "type": "string", "format": "date-time" },
+        "editedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["senderUid", "senderName", "kind", "content", "createdAt"]
+    },
+    "LiveSession": {
+      "title": "LiveSession",
+      "description": "NOX LIVE Super Live broadcast session",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "hostUsername": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "hostAvatar": { "type": "string", "maxLength": 500 },
+        "hostLevel": { "type": "integer" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "mode": { "type": "string", "enum": ["solo", "group"] },
+        "category": { "type": "string", "enum": ["chat", "music", "games", "vip"] },
+        "status": { "type": "string", "enum": ["live", "ended"] },
+        "channelName": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "coverUrl": { "type": "string", "maxLength": 500 },
+        "lockType": { "type": "string", "enum": ["open", "pin", "ticket"] },
+        "isLocked": { "type": "boolean" },
+        "ticketPriceNxc": { "type": "integer" },
+        "likesCount": { "type": "integer" },
+        "maxSeats": { "type": "integer" },
+        "pkEnabled": { "type": "boolean" },
+        "pkHostScore": { "type": "integer" },
+        "pkOpponentScore": { "type": "integer" },
+        "viewerCount": { "type": "integer" },
+        "totalGiftsNxc": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostUid", "hostName", "hostUsername", "title", "mode", "status", "channelName", "viewerCount", "totalGiftsNxc", "createdAt"]
+    },
+    "GameRoom": {
+      "title": "GameRoom",
+      "description": "NOX KISS interactive game room",
+      "type": "object",
+      "properties": {
+        "hostUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "hostName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "gameType": { "type": "string", "enum": ["trivia_bolt", "wheel_nxc", "duel_cards"] },
+        "status": { "type": "string", "enum": ["waiting", "playing", "ended"] },
+        "maxPlayers": { "type": "integer" },
+        "playerCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["hostUid", "hostName", "title", "gameType", "status", "maxPlayers", "playerCount", "createdAt"]
+    },
+    "Wallet": {
+      "title": "Wallet",
+      "description": "Unified NXC wallet per user",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "balanceNxc": { "type": "integer" },
+        "totalEarnedNxc": { "type": "integer" },
+        "totalSpentNxc": { "type": "integer" },
+        "earningsDiamonds": { "type": "integer" },
+        "withdrawnNxc": { "type": "integer" },
+        "lastRewardClaimId": { "type": "string", "maxLength": 128 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "balanceNxc", "totalEarnedNxc", "totalSpentNxc", "updatedAt"]
+    },
+    "WalletTransaction": {
+      "title": "WalletTransaction",
+      "description": "Immutable NXC ledger entry",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "counterpartyUid": { "type": "string", "maxLength": 128 },
+        "type": { "type": "string", "enum": ["welcome_bonus", "recharge", "gift_send", "gift_receive", "game_reward", "admin_adjust", "vip_upgrade", "frame_purchase", "creator_payout", "video_unlock", "video_earning", "store_purchase", "store_sale"] },
+        "amountNxc": { "type": "integer" },
+        "direction": { "type": "string", "enum": ["credit", "debit"] },
+        "idempotencyKey": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "type", "amountNxc", "direction", "idempotencyKey", "createdAt"]
+    },
+    "PayoutRequest": {
+      "title": "PayoutRequest",
+      "description": "Creator diamond earnings cashout request",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "displayName": { "type": "string", "maxLength": 80 },
+        "diamondsRequested": { "type": "integer" },
+        "amountNxc": { "type": "integer" },
+        "amountEgp": { "type": "number" },
+        "method": { "type": "string", "enum": ["orange_cash", "vodafone_cash", "instapay", "bank"] },
+        "destination": { "type": "string", "minLength": 4, "maxLength": 140 },
+        "status": { "type": "string", "enum": ["pending", "approved", "paid", "rejected"] },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "reviewNote": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "reviewedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "diamondsRequested", "amountNxc", "amountEgp", "method", "destination", "status", "createdAt"]
+    },
+    "GiftCatalogItem": {
+      "title": "GiftCatalogItem",
+      "description": "Admin-managed gift item",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "iconKey": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "priceNxc": { "type": "integer" },
+        "xpValue": { "type": "integer" },
+        "effectStyle": { "type": "string", "maxLength": 40 },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "iconKey", "priceNxc", "xpValue", "active", "updatedAt"]
+    },
+    "NxcPackage": {
+      "title": "NxcPackage",
+      "description": "Admin-managed NXC recharge package",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "amountNxc": { "type": "integer" },
+        "bonusNxc": { "type": "integer" },
+        "priceEgp": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "amountNxc", "bonusNxc", "priceEgp", "active", "updatedAt"]
+    },
+    "RechargeRequest": {
+      "title": "RechargeRequest",
+      "description": "Manual Orange Cash recharge request",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "username": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "amountNxc": { "type": "integer" },
+        "amountEgp": { "type": "integer" },
+        "transferReference": { "type": "string", "minLength": 3, "maxLength": 120 },
+        "senderPhone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "status": { "type": "string", "enum": ["pending", "approved", "rejected"] },
+        "reviewedBy": { "type": "string", "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "username", "amountNxc", "amountEgp", "transferReference", "senderPhone", "status", "createdAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification entry",
+      "type": "object",
+      "properties": {
+        "recipientUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorUid": { "type": "string", "maxLength": 128 },
+        "actorName": { "type": "string", "maxLength": 80 },
+        "type": { "type": "string", "enum": ["follow", "friend_request", "friend_accept", "like", "comment", "gift", "live", "recharge", "admin"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "body": { "type": "string", "maxLength": 300 },
+        "read": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["recipientUid", "type", "title", "read", "createdAt"]
+    },
+    "ModerationReport": {
+      "title": "ModerationReport",
+      "description": "Content or user abuse report",
+      "type": "object",
+      "properties": {
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "targetType": { "type": "string", "enum": ["user", "post", "video", "message", "live", "game"] },
+        "targetId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 500 },
+        "status": { "type": "string", "enum": ["open", "resolved", "dismissed"] },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["reporterUid", "targetType", "targetId", "reason", "status", "createdAt"]
+    },
+    "AdminAuditLog": {
+      "title": "AdminAuditLog",
+      "description": "Audit log for administrative actions",
+      "type": "object",
+      "properties": {
+        "adminUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "adminEmail": { "type": "string", "maxLength": 200 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "targetType": { "type": "string", "maxLength": 60 },
+        "targetId": { "type": "string", "maxLength": 128 },
+        "details": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["adminUid", "action", "createdAt"]
+    },
+    "SystemSettings": {
+      "title": "SystemSettings",
+      "description": "Platform configuration controlled by Admin",
+      "type": "object",
+      "properties": {
+        "orangeCashNumber": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "orangeCashInstructions": { "type": "string", "maxLength": 600 },
+        "liveEnabled": { "type": "boolean" },
+        "gamesMaxRooms": { "type": "integer" },
+        "gamesMaxPlayersPerRoom": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orangeCashNumber", "liveEnabled", "gamesMaxRooms", "gamesMaxPlayersPerRoom", "updatedAt"]
+    },
+    "RewardClaim": {
+      "title": "RewardClaim",
+      "description": "Immutable daily check-in, quest, or arcade game reward receipt",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "category": { "type": "string", "enum": ["checkin", "quest", "wheel", "trivia", "dice"] },
+        "claimKey": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "amountNxc": { "type": "integer" },
+        "xpAwarded": { "type": "integer" },
+        "streakDay": { "type": "integer" },
+        "note": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "category", "claimKey", "amountNxc", "xpAwarded", "createdAt"]
+    },
+    "StoreMerchant": {
+      "title": "StoreMerchant",
+      "description": "Admin-approved merchant authorized to sell products in NOX Store",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "storeName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "ownerDisplayName": { "type": "string", "maxLength": 80 },
+        "ownerUsername": { "type": "string", "maxLength": 40 },
+        "category": { "type": "string", "enum": ["electronics", "fashion", "home", "beauty", "gaming", "digital"] },
+        "description": { "type": "string", "maxLength": 400 },
+        "logoUrl": { "type": "string", "maxLength": 500 },
+        "verified": { "type": "boolean" },
+        "active": { "type": "boolean" },
+        "addedByUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "salesCount": { "type": "integer" },
+        "rating": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "storeName", "category", "verified", "active", "addedByUid", "salesCount", "rating", "createdAt", "updatedAt"]
+    },
+    "StoreProduct": {
+      "title": "StoreProduct",
+      "description": "Product listed by an approved merchant in NOX Store priced in NXC",
+      "type": "object",
+      "properties": {
+        "merchantUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "merchantStoreName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "merchantVerified": { "type": "boolean" },
+        "title": { "type": "string", "minLength": 2, "maxLength": 140 },
+        "description": { "type": "string", "minLength": 2, "maxLength": 1200 },
+        "category": { "type": "string", "enum": ["electronics", "fashion", "home", "beauty", "gaming", "digital"] },
+        "priceNxc": { "type": "integer" },
+        "originalPriceNxc": { "type": "integer" },
+        "stock": { "type": "integer" },
+        "imageUrl": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "shippingType": { "type": "string", "enum": ["physical", "digital"] },
+        "shippingDays": { "type": "integer" },
+        "ratingAvg": { "type": "number" },
+        "reviewsCount": { "type": "integer" },
+        "salesCount": { "type": "integer" },
+        "active": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["merchantUid", "merchantStoreName", "merchantVerified", "title", "description", "category", "priceNxc", "stock", "imageUrl", "shippingType", "shippingDays", "ratingAvg", "reviewsCount", "salesCount", "active", "createdAt", "updatedAt"]
+    },
+    "StoreOrder": {
+      "title": "StoreOrder",
+      "description": "Marketplace order paid in NXC coins",
+      "type": "object",
+      "properties": {
+        "buyerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "buyerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "buyerUsername": { "type": "string", "maxLength": 40 },
+        "merchantUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "merchantStoreName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "productTitle": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "productImageUrl": { "type": "string", "maxLength": 500 },
+        "quantity": { "type": "integer" },
+        "unitPriceNxc": { "type": "integer" },
+        "totalNxc": { "type": "integer" },
+        "recipientName": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "shippingPhone": { "type": "string", "minLength": 4, "maxLength": 30 },
+        "shippingAddress": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "shippingCity": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "status": { "type": "string", "enum": ["pending", "processing", "shipped", "delivered", "cancelled"] },
+        "trackingNote": { "type": "string", "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["buyerUid", "buyerName", "merchantUid", "merchantStoreName", "productId", "productTitle", "quantity", "unitPriceNxc", "totalNxc", "recipientName", "shippingPhone", "shippingAddress", "shippingCity", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users_public/{userId}": { "schema": { "$ref": "#/entities/UserPublic" }, "description": "Public profile info" },
+    "/users_private/{userId}": { "schema": { "$ref": "#/entities/UserPrivate" }, "description": "Private PII and user privacy preferences" },
+    "/nox_ids/{noxId}": { "schema": { "$ref": "#/entities/NoxIdClaim" }, "description": "Unique NOX ID claim registry" },
+    "/phone_search_index/{phoneHash}": { "schema": { "$ref": "#/entities/PhoneSearchIndex" }, "description": "Hashed opt-in phone lookup index" },
+    "/friend_requests/{reqId}": { "schema": { "$ref": "#/entities/FriendRequest" }, "description": "Friend request records" },
+    "/admins/{userId}": { "schema": { "$ref": "#/entities/AdminMember" }, "description": "RBAC admin roles" },
+    "/follows/{followId}": { "schema": { "$ref": "#/entities/UserPublic" }, "description": "Follower relationships" },
+    "/blocks/{blockId}": { "schema": { "$ref": "#/entities/UserPublic" }, "description": "User block relationships" },
+    "/posts/{postId}": { "schema": { "$ref": "#/entities/Post" }, "description": "NOX HOME and NOX POSTS feed items" },
+    "/posts/{postId}/comments/{commentId}": { "schema": { "$ref": "#/entities/Post" }, "description": "Comments on posts" },
+    "/posts/{postId}/reactions/{userId}": { "schema": { "$ref": "#/entities/Post" }, "description": "Reactions on posts" },
+    "/posts/{postId}/poll_votes/{userId}": { "schema": { "$ref": "#/entities/Post" }, "description": "Single-vote poll receipts per post" },
+    "/videos/{videoId}": { "schema": { "$ref": "#/entities/Video" }, "description": "NOX VIDEOS short-form videos" },
+    "/videos/{videoId}/comments/{commentId}": { "schema": { "$ref": "#/entities/Video" }, "description": "Comments on videos" },
+    "/videos/{videoId}/likes/{userId}": { "schema": { "$ref": "#/entities/Video" }, "description": "Likes on videos" },
+    "/video_unlocks/{unlockId}": { "schema": { "$ref": "#/entities/VideoUnlock" }, "description": "Paid reel unlock receipts" },
+    "/stories/{storyId}": { "schema": { "$ref": "#/entities/Story" }, "description": "24-hour daily stories and WhatsApp-style statuses" },
+    "/conversations/{convId}": { "schema": { "$ref": "#/entities/Conversation" }, "description": "NOX CHAT conversation headers" },
+    "/conversations/{convId}/members/{userId}": { "schema": { "$ref": "#/entities/Conversation" }, "description": "Conversation membership" },
+    "/conversations/{convId}/messages/{messageId}": { "schema": { "$ref": "#/entities/ConversationMessage" }, "description": "Conversation messages" },
+    "/live_sessions/{sessionId}": { "schema": { "$ref": "#/entities/LiveSession" }, "description": "NOX LIVE sessions" },
+    "/live_sessions/{sessionId}/comments/{commentId}": { "schema": { "$ref": "#/entities/LiveSession" }, "description": "NOX LIVE live chat comments" },
+    "/live_sessions/{sessionId}/guests/{guestUid}": { "schema": { "$ref": "#/entities/LiveSession" }, "description": "NOX LIVE guest stage seats" },
+    "/game_rooms/{roomId}": { "schema": { "$ref": "#/entities/GameRoom" }, "description": "NOX KISS game rooms" },
+    "/wallets/{userId}": { "schema": { "$ref": "#/entities/Wallet" }, "description": "User NXC wallet" },
+    "/wallet_transactions/{txId}": { "schema": { "$ref": "#/entities/WalletTransaction" }, "description": "Immutable NXC wallet transactions" },
+    "/reward_claims/{claimId}": { "schema": { "$ref": "#/entities/RewardClaim" }, "description": "Daily app gift and arcade game reward claims" },
+    "/store_merchants/{merchantUid}": { "schema": { "$ref": "#/entities/StoreMerchant" }, "description": "Admin-approved NOX Store merchants" },
+    "/store_products/{productId}": { "schema": { "$ref": "#/entities/StoreProduct" }, "description": "NOX Store marketplace products priced in NXC" },
+    "/store_orders/{orderId}": { "schema": { "$ref": "#/entities/StoreOrder" }, "description": "NOX Store orders paid in NXC" },
+    "/gift_catalog/{giftId}": { "schema": { "$ref": "#/entities/GiftCatalogItem" }, "description": "Dynamic gift catalog" },
+    "/nxc_packages/{packageId}": { "schema": { "$ref": "#/entities/NxcPackage" }, "description": "Dynamic NXC packages" },
+    "/recharge_requests/{reqId}": { "schema": { "$ref": "#/entities/RechargeRequest" }, "description": "Orange Cash manual recharge requests" },
+    "/payout_requests/{reqId}": { "schema": { "$ref": "#/entities/PayoutRequest" }, "description": "Creator diamond earnings withdrawal requests" },
+    "/notifications/{notifId}": { "schema": { "$ref": "#/entities/Notification" }, "description": "User notifications" },
+    "/moderation_reports/{reportId}": { "schema": { "$ref": "#/entities/ModerationReport" }, "description": "Content and user reports" },
+    "/admin_audit_logs/{logId}": { "schema": { "$ref": "#/entities/AdminAuditLog" }, "description": "Admin audit trail" },
+    "/system_settings/{settingId}": { "schema": { "$ref": "#/entities/SystemSettings" }, "description": "Global platform settings" }
+  }
+}

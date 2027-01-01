@@ -1,0 +1,27 @@
+# Dependencies
+node_modules/
+.pnpm-store/
+.bun/
+
+# Build output and test artifacts
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Local environment and secrets (keep only the template)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Logs and local OS/editor files
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Vercel local metadata
+.vercel/

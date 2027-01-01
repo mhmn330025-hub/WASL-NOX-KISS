@@ -1,0 +1,6 @@
+{
+  "name": "NOX – نوكس ⚡",
+  "description": "منصة اجتماعية متكاملة تجمع الشبكة الاجتماعية، الفيديوهات القصيرة، المنشورات، المحادثات، البث المباشر، الألعاب التفاعلية، ومحفظة NXC الموحدة.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

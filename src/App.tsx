@@ -571,15 +571,8 @@ function NoxShell() {
             },
           };
           setSession(fallbackSession);
-          setWallet((prev) =>
-            prev ?? {
-              uid: fbUser.uid,
-              balanceNxc: 100,
-              totalEarnedNxc: 100,
-              totalSpentNxc: 0,
-              updatedAt: new Date().toISOString(),
-            },
-          );
+          // Never synthesize a wallet balance during offline/profile fallback.
+          // Wallets and welcome credits must come from a trusted, idempotent server flow.
           return;
         }
         console.error('Firebase user sync failed:', err);

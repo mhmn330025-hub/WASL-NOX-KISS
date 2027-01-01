@@ -1,5 +1,12 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+} from 'firebase/auth';
 import {
   initializeFirestore,
   getFirestore,
@@ -30,6 +37,12 @@ export const db: Firestore = dbInstance;
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 
+// Email/password auth deliberately does not send an email-verification message.
+// Access to Firestore resources remains governed by the existing security rules.
+export const registerWithEmailPassword = (email: string, password: string) =>
+  createUserWithEmailAndPassword(auth, email.trim(), password);
+export const signInWithEmailPassword = (email: string, password: string) =>
+  signInWithEmailAndPassword(auth, email.trim(), password);
 export const signInWithGoogle = () => signInWithPopup(auth, googleProvider);
 export const firebaseLogOut = () => signOut(auth);
 

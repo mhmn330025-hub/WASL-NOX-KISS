@@ -15,7 +15,7 @@ import {
   Sun,
   Moon,
 } from 'lucide-react';
-import { registerWithEmailPassword, signInWithEmailPassword, signInWithGoogle } from '../lib/firebase';
+import { registerWithEmailPassword, sendFirebasePasswordReset, signInWithEmailPassword, signInWithGoogle } from '../lib/firebase';
 import { NOX_ASSETS, type NoxGender, type NoxSessionUser } from '../types/nox';
 import { calculateAgeFromBirthDate, isValidNoxIdFormat, normalizeNoxId } from '../services/noxData';
 
@@ -159,16 +159,23 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
   const handleRecovery = async (e: FormEvent) => {
     e.preventDefault();
     setRecoveryMessage(null);
+    const targetEmail = recoveryInput.trim();
+    if (!targetEmail || !targetEmail.includes('@')) {
+      setRecoveryMessage('أدخل البريد الإلكتروني المرتبط بحسابك.');
+      return;
+    }
     try {
-      const res = await fetch('/api/v1/auth/password/recovery', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ identifier: recoveryInput }),
-      });
-      const data = await res.json();
-      setRecoveryMessage(data.message || 'تم تسجيل طلب الاستعادة للمراجعة.');
-    } catch {
-      setRecoveryMessage('تعذر إرسال الطلب حالياً.');
+      await sendFirebasePasswordReset(targetEmail);
+      setRecoveryMessage('إذا كان البريد مسجلاً، فستصلك رسالة من Firebase لإعادة تعيين كلمة المرور. افحص البريد وصندوق الرسائل غير المرغوب فيها.');
+    } catch (err) {
+      const code = (err as { code?: string })?.code || '';
+      const messages: Record<string, string> = {
+        'auth/invalid-email': 'صيغة البريد الإلكتروني غير صحيحة.',
+        'auth/too-many-requests': 'طلبات كثيرة. انتظر قليلًا ثم حاول مجددًا.',
+        'auth/network-request-failed': 'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.',
+        'auth/operation-not-allowed': 'إعادة تعيين كلمة المرور غير مفعّلة في Firebase.',
+      };
+      setRecoveryMessage(messages[code] || 'تعذر إرسال تعليمات إعادة تعيين كلمة المرور حاليًا.');
     }
   };
 

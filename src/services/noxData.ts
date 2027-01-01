@@ -3698,166 +3698,14 @@ import type {
   NoxStoreProduct,
 } from '../types/nox';
 
-const DEFAULT_FLAGSHIP_MERCHANT: NoxStoreMerchant = {
-  uid: 'nox_official_store',
-  storeName: 'متجر نوكس الرسمي · NOX Flagship',
-  ownerDisplayName: 'إدارة نوكس',
-  ownerUsername: 'nox_market',
-  category: 'electronics',
-  description: 'المتجر المعتمد لإلكترونيات الفئة الرائدة والإكسسوارات الحصرية بعملة نوكس.',
-  logoUrl: NOX_ASSETS.emblem,
-  verified: true,
-  active: true,
-  addedByUid: 'system_admin',
-  salesCount: 42,
-  rating: 4.9,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-};
-
-const DEFAULT_SEEDED_PRODUCTS: NoxStoreProduct[] = [
-  {
-    id: 'prod_nox_headphones',
-    merchantUid: 'nox_official_store',
-    merchantStoreName: 'متجر نوكس الرسمي · NOX Flagship',
-    merchantVerified: true,
-    title: 'سماعة رأس لاسلكية برو بعزل ضوضاء ذهبية — NOX Studio ANC',
-    description: 'صوت محيطي فائق النقاء، بطارية تدوم 48 ساعة، لمسات معدنية ذهبية وتصميم مريح للأذن.',
-    category: 'electronics',
-    priceNxc: 450,
-    originalPriceNxc: 580,
-    stock: 25,
-    imageUrl: '',
-    shippingType: 'physical',
-    shippingDays: 2,
-    ratingAvg: 4.9,
-    reviewsCount: 38,
-    salesCount: 19,
-    active: true,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'prod_nox_smartwatch',
-    merchantUid: 'nox_official_store',
-    merchantStoreName: 'متجر نوكس الرسمي · NOX Flagship',
-    merchantVerified: true,
-    title: 'ساعة ذكية تيتانيوم المقاومة للماء مع زجاج ياقوتي — NOX Titan',
-    description: 'تتبع دقيق للنبض والرياضة، شاشة AMOLED ساطعة وإطار من التيتانيوم المصقول.',
-    category: 'electronics',
-    priceNxc: 680,
-    originalPriceNxc: 820,
-    stock: 18,
-    imageUrl: '',
-    shippingType: 'physical',
-    shippingDays: 2,
-    ratingAvg: 4.8,
-    reviewsCount: 24,
-    salesCount: 14,
-    active: true,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'prod_nox_fragrance',
-    merchantUid: 'nox_official_store',
-    merchantStoreName: 'متجر نوكس الرسمي · NOX Flagship',
-    merchantVerified: true,
-    title: 'عطر العنبر والعود الملكي الفاخر 100 مل — Lumin Amber',
-    description: 'تركيبة شرقية دافئة من العنبر المدخن والخشب النادر بثبات يدوم طوال اليوم.',
-    category: 'beauty',
-    priceNxc: 320,
-    originalPriceNxc: 400,
-    stock: 30,
-    imageUrl: '',
-    shippingType: 'physical',
-    shippingDays: 3,
-    ratingAvg: 4.9,
-    reviewsCount: 52,
-    salesCount: 31,
-    active: true,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'prod_nox_sneaker',
-    merchantUid: 'nox_official_store',
-    merchantStoreName: 'متجر نوكس الرسمي · NOX Flagship',
-    merchantVerified: true,
-    title: 'حذاء رياضي جلد طبيعي إصدار محدود — NOX Urban Low',
-    description: 'تصميم عصري مريح من الجلد الطبيعي الفاخر مناسب للإطلالات اليومية الراقية.',
-    category: 'fashion',
-    priceNxc: 520,
-    originalPriceNxc: 650,
-    stock: 14,
-    imageUrl: '',
-    shippingType: 'physical',
-    shippingDays: 3,
-    ratingAvg: 4.7,
-    reviewsCount: 19,
-    salesCount: 11,
-    active: true,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-  },
-];
-
-export async function ensureStoreFlagshipSeeded(session: NoxSessionUser): Promise<void> {
-  if (session.authMode !== 'firebase' || !session.isAdmin) return;
-  try {
-    const existing = await getDocs(query(collection(db, 'store_products'), limit(1)));
-    if (!existing.empty) return;
-    await setDoc(doc(db, 'store_merchants', session.uid), {
-      uid: session.uid,
-      storeName: 'متجر نوكس الرسمي · NOX Flagship',
-      ownerDisplayName: session.profile.displayName,
-      ownerUsername: session.profile.username,
-      category: 'electronics',
-      description: 'المتجر الرسمي المعتمد لإدارة NOX – نوكس ⚡',
-      logoUrl: NOX_ASSETS.emblem,
-      verified: true,
-      active: true,
-      addedByUid: session.uid,
-      salesCount: 0,
-      rating: 5,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    for (const item of DEFAULT_SEEDED_PRODUCTS) {
-      await setDoc(doc(db, 'store_products', item.id), {
-        merchantUid: session.uid,
-        merchantStoreName: 'متجر نوكس الرسمي · NOX Flagship',
-        merchantVerified: true,
-        title: item.title,
-        description: item.description,
-        category: item.category,
-        priceNxc: item.priceNxc,
-        originalPriceNxc: item.originalPriceNxc || 0,
-        stock: item.stock,
-        imageUrl: item.imageUrl,
-        shippingType: item.shippingType,
-        shippingDays: item.shippingDays,
-        ratingAvg: item.ratingAvg,
-        reviewsCount: item.reviewsCount,
-        salesCount: 0,
-        active: true,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-  } catch {
-    // ignore if offline
-  }
-}
-
 export async function fetchStoreMerchants(session: NoxSessionUser): Promise<NoxStoreMerchant[]> {
   if (session.authMode === 'local_api') {
     const headers: Record<string, string> = {};
     if (session.token) headers.Authorization = `Bearer ${session.token}`;
     const res = await fetch('/api/v1/store/merchants', { headers });
-    if (!res.ok) return [DEFAULT_FLAGSHIP_MERCHANT];
+    if (!res.ok) return [];
     const data = await res.json();
-    return Array.isArray(data.merchants) ? data.merchants : [DEFAULT_FLAGSHIP_MERCHANT];
+    return Array.isArray(data.merchants) ? data.merchants : [];
   }
 
   try {
@@ -3885,7 +3733,7 @@ export async function fetchStoreMerchants(session: NoxSessionUser): Promise<NoxS
       };
     });
   } catch {
-    return [DEFAULT_FLAGSHIP_MERCHANT];
+    return [];
   }
 }
 
@@ -4004,9 +3852,9 @@ export async function fetchStoreProducts(
 ): Promise<NoxStoreProduct[]> {
   if (session.authMode === 'local_api') {
     const res = await fetch(`/api/v1/store/products${includeInactive ? '?includeInactive=1' : ''}`);
-    if (!res.ok) return DEFAULT_SEEDED_PRODUCTS;
+    if (!res.ok) return [];
     const data = await res.json();
-    return Array.isArray(data.products) && data.products.length > 0 ? data.products : DEFAULT_SEEDED_PRODUCTS;
+    return Array.isArray(data.products) ? data.products : [];
   }
   try {
     const q = session.isAdmin
@@ -4014,7 +3862,7 @@ export async function fetchStoreProducts(
       : query(collection(db, 'store_products'), where('active', '==', true), limit(100));
     const snap = await getDocs(q);
     if (snap.empty) {
-      return DEFAULT_SEEDED_PRODUCTS;
+      return [];
     }
     return snap.docs.map((d) => {
       const data = d.data();
@@ -4041,7 +3889,7 @@ export async function fetchStoreProducts(
       };
     });
   } catch {
-    return DEFAULT_SEEDED_PRODUCTS;
+    return [];
   }
 }
 

@@ -1,12 +1,15 @@
 # NOX Identity Bridge — Safe Implementation Plan
 
-Status: design only; no production database or authentication changes have been applied.
+Status: new-user-only rollout approved; design only. No production database or authentication changes have been applied.
+
+Scope decision: do not import, enumerate, match, or link existing Firebase, Supabase, or legacy local user accounts in this phase. Build a clean onboarding path for future registrations only. Existing sign-in behavior remains unchanged until the new path is implemented and tested.
 
 Target branch: `cleanup-demo-content`
 
 ## Findings from the current application
 
 - `src/lib/firebase.ts` initializes Firebase Auth and exports Google popup sign-in and sign-out.
+- The configured Firebase project is `gen-lang-client-0922617641` (from `firebase-applet-config.json`). This is client configuration, not proof of Admin access or user inventory.
 - `src/components/AuthGate.tsx` uses Firebase only for Google sign-in. Email/phone + password registration and login are sent to the Express API.
 - `server.ts` stores local accounts, identifier indexes, and session records in process memory (`Map` instances). These are lost on restart and are not shared between multiple server instances.
 - Local registration currently creates a random UUID and a password hash in the server process. Local login resolves email, phone, NOX ID, or username through in-memory indexes.
@@ -56,13 +59,17 @@ Do not create this table until the existing auth/profile triggers, foreign keys,
 - Add integration tests for duplicate signup, duplicate provider mapping, wrong Firebase project/audience, expired/revoked token, account-link proof, banned/suspended users, retry/idempotency, and rollback.
 - Do not deploy schema changes or alter production RLS until a reviewed migration and explicit approval are available.
 
-## Blocking decisions before code changes
+## Decisions for the new-user-only phase
 
-1. Confirm whether the seven existing Supabase auth/profile identities are real NOX accounts and how they correspond to any Firebase users or legacy local accounts. Do not infer a match from email alone.
-2. Inspect Firebase Auth users and Firestore account/profile records using a read-only, least-privilege connection; no credentials should be pasted into chat.
-3. Confirm the canonical user ID and account-link proof for users who currently sign in with email/phone + password.
-4. Confirm how phone-only accounts will be protected without SMS verification.
+- Existing account inventory and account matching are explicitly out of scope. Do not query or import existing Firebase Auth users, Supabase users, or legacy local accounts.
+- Existing email/phone + password registration and login remain untouched during this phase.
+- New Google registrations must be verified server-side using Firebase Admin SDK before any NOX identity is created.
+- The Firebase Admin SDK is not currently declared in `package.json` or `package-lock.json`. Do not add an unpinned dependency or hand-edit a lockfile without a reproducible package-manager install and lockfile validation.
+- No backend Firebase Admin credential or deployment-secret configuration has been confirmed. The public Firebase web config in `firebase-applet-config.json` is not an Admin credential and must never be used as one.
+- The existing Express account/session store uses in-memory Maps and is not a durable identity store. Do not provision a permanent new user there as though it were production-ready or multi-instance safe.
+- Before provisioning new accounts, choose and verify the durable canonical identity store and transaction/idempotency strategy. Existing Supabase tables and wallet ownership must be reviewed before any schema or auth writes.
+- Do not change the client Google sign-in handler until the backend verifier, durable identity provisioning, and tests are ready.
 
 ## Next implementation unit
 
-After those checks, implement only the backend Firebase ID-token verification and read-only identity resolution first. Do not yet migrate passwords, wallets, messages, or profile data. Validate it with tests before changing the client sign-in flow.
+Prepare the server-side Firebase Admin integration only after the deployment environment can securely provide Admin credentials and the repository can update dependencies with a valid lockfile. Then implement a token-verification-only endpoint and tests that reject invalid, expired, revoked, and wrong-project tokens. It must not enumerate or import existing users. Follow with a separately reviewed, idempotent new-user provisioning step after the canonical identity store is confirmed. Do not migrate passwords, wallets, messages, or profile data in this phase.

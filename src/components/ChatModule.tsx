@@ -409,21 +409,27 @@ export function ChatModule({
     wsRef.current = ws;
 
     ws.onopen = () => {
-      ws.send(
-        JSON.stringify({
-          type: 'auth:identify',
-          uid: session.uid,
-          displayName: session.profile.displayName,
-          username: session.profile.username,
-        }),
-      );
-      ws.send(JSON.stringify({ type: 'chat:subscribe', convId: activeConv.id }));
+      void (async () => {
+        const token = await getClientAuthToken(session.authMode === 'firebase' ? undefined : session.token);
+        if (!token || ws.readyState !== WebSocket.OPEN) {
+          setBanner('تعذر توثيق اتصال المراسلة. أعد تسجيل الدخول وحاول مجدداً.');
+          ws.close();
+          return;
+        }
+        ws.send(JSON.stringify({ type: 'auth:identify', idToken: token }));
+      })();
     };
 
     ws.onmessage = (ev) => {
       try {
         const data = JSON.parse(ev.data);
-        if (data.event === 'chat:typing' && data.convId === activeConv.id && data.uid !== session.uid) {
+        if (data.event === 'auth:ok') {
+          if (session.authMode === 'firebase' && ws.readyState === WebSocket.OPEN) {
+            ws.send(JSON.stringify({ type: 'chat:subscribe', convId: activeConv.id }));
+          }
+        } else if (data.event === 'auth:error' || data.event === 'chat:error') {
+          setBanner(String(data.error || 'تعذر تأمين اتصال المحادثة.'));
+        } else if (data.event === 'chat:typing' && data.convId === activeConv.id && data.uid !== session.uid) {
           setTypingUser(data.isTyping ? data.displayName : null);
         } else if (
           data.event === 'chat:message' &&

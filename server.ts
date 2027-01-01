@@ -1042,8 +1042,8 @@ app.post('/api/v1/auth/register', (req: Request, res: Response) => {
         ? identifier.trim()
         : '';
 
-  if (!rawEmailInput && !rawPhoneInput) {
-    res.status(400).json({ error: 'يرجى إدخال رقم الهاتف أو البريد الإلكتروني على الأقل.' });
+  if (!rawEmailInput) {
+    res.status(400).json({ error: 'البريد الإلكتروني مطلوب للتسجيل، ورقم الهاتف اختياري.' });
     return;
   }
 

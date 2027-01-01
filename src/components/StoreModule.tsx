@@ -138,7 +138,7 @@ export function StoreModule({
   const [prodPriceNxc, setProdPriceNxc] = useState(120);
   const [prodOriginalPriceNxc, setProdOriginalPriceNxc] = useState<number>(160);
   const [prodStock, setProdStock] = useState(10);
-  const [prodImageUrl, setProdImageUrl] = useState<string>(NOX_ASSETS.storeHeadphones);
+  const [prodImageUrl, setProdImageUrl] = useState<string>('');
   const [prodShippingType, setProdShippingType] = useState<'physical' | 'digital'>('physical');
   const [prodShippingDays, setProdShippingDays] = useState(3);
   const [uploadingImg, setUploadingImg] = useState(false);
@@ -478,13 +478,7 @@ export function StoreModule({
       {storeTab === 'shop' && (
         <div className="space-y-6">
           {/* Editorial Storefront Hero */}
-          <section className="relative overflow-hidden rounded-3xl border border-[var(--nox-border)] bg-slate-950 text-white min-h-[210px] sm:min-h-[250px] flex items-end">
-            <img
-              src={NOX_ASSETS.storeHero}
-              alt="NOX Market"
-              className="absolute inset-0 w-full h-full object-cover opacity-55"
-            />
-            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/55 to-transparent" />
+          <section className="relative overflow-hidden rounded-3xl border border-[var(--nox-border)] bg-gradient-to-br from-slate-950 via-slate-900 to-[#4a1740] text-white min-h-[210px] sm:min-h-[250px] flex items-end">
             <div className="relative z-10 w-full p-5 sm:p-7 flex flex-col md:flex-row md:items-end justify-between gap-4">
               <div className="space-y-2 max-w-xl">
                 <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300">
@@ -614,11 +608,9 @@ export function StoreModule({
                         }}
                         className="block w-full aspect-[4/3] bg-[var(--nox-bg)] overflow-hidden cursor-pointer relative"
                       >
-                        <img
-                          src={product.imageUrl || NOX_ASSETS.storeHeadphones}
-                          alt={product.title}
-                          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        />
+                        <div className="w-full h-full flex items-center justify-center text-[var(--nox-muted)]">
+                          <Package className="w-12 h-12 opacity-40" />
+                        </div>
                         {soldOut && (
                           <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-xs font-extrabold">
                             {t('store.out_of_stock')}
@@ -735,11 +727,9 @@ export function StoreModule({
                     className="p-4 rounded-2xl bg-[var(--nox-bg)] border border-[var(--nox-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-4"
                   >
                     <div className="flex items-start gap-3 min-w-0">
-                      <img
-                        src={ord.productImageUrl || NOX_ASSETS.storeHeadphones}
-                        alt={ord.productTitle}
-                        className="w-16 h-16 rounded-xl object-cover border border-[var(--nox-border)] shrink-0"
-                      />
+                      <div className="w-16 h-16 rounded-xl bg-[var(--nox-surface)] border border-[var(--nox-border)] flex items-center justify-center shrink-0">
+                        <Package className="w-6 h-6 text-[var(--nox-muted)] opacity-50" />
+                      </div>
                       <div className="space-y-1 min-w-0">
                         <div className="text-sm font-bold text-[var(--nox-text)] truncate">{ord.productTitle}</div>
                         <div className="text-[11px] text-[var(--nox-muted)]">
@@ -986,11 +976,9 @@ export function StoreModule({
                     className="p-3 rounded-2xl bg-[var(--nox-bg)] border border-[var(--nox-border)] flex items-center justify-between gap-3 text-xs"
                   >
                     <div className="flex items-center gap-3 min-w-0">
-                      <img
-                        src={p.imageUrl}
-                        alt={p.title}
-                        className="w-12 h-12 rounded-xl object-cover shrink-0"
-                      />
+                      <div className="w-12 h-12 rounded-xl bg-[var(--nox-surface)] flex items-center justify-center shrink-0">
+                        <Package className="w-5 h-5 text-[var(--nox-muted)] opacity-50" />
+                      </div>
                       <div className="min-w-0">
                         <div className="font-bold text-[var(--nox-text)] truncate">{p.title}</div>
                         <div className="text-[11px] text-[var(--nox-muted)] font-mono-num">
@@ -1022,12 +1010,8 @@ export function StoreModule({
         <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
           <div className="w-full max-w-3xl bg-[var(--nox-surface)] border border-[var(--nox-border)] rounded-3xl overflow-hidden shadow-2xl my-auto">
             <div className="grid grid-cols-1 md:grid-cols-2">
-              <div className="bg-[var(--nox-bg)] aspect-square md:aspect-auto relative">
-                <img
-                  src={activeProduct.imageUrl}
-                  alt={activeProduct.title}
-                  className="w-full h-full object-cover"
-                />
+              <div className="bg-[var(--nox-bg)] aspect-square md:aspect-auto relative flex items-center justify-center">
+                <Package className="w-16 h-16 text-[var(--nox-muted)] opacity-40" />
                 <button
                   type="button"
                   onClick={() => setActiveProduct(null)}
@@ -1173,11 +1157,9 @@ export function StoreModule({
                       key={item.product.id}
                       className="p-3 rounded-2xl bg-[var(--nox-bg)] border border-[var(--nox-border)] flex items-center gap-3"
                     >
-                      <img
-                        src={item.product.imageUrl}
-                        alt={item.product.title}
-                        className="w-14 h-14 rounded-xl object-cover shrink-0"
-                      />
+                      <div className="w-14 h-14 rounded-xl bg-[var(--nox-surface)] flex items-center justify-center shrink-0">
+                        <Package className="w-5 h-5 text-[var(--nox-muted)] opacity-50" />
+                      </div>
                       <div className="flex-1 min-w-0 space-y-1">
                         <div className="text-xs font-bold text-[var(--nox-text)] truncate">{item.product.title}</div>
                         <div className="text-xs font-mono-num font-black text-[#E1306C]">

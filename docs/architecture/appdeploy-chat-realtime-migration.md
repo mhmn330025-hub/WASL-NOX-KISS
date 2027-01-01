@@ -144,3 +144,47 @@ The reviewed reference does not document a backend operation that authenticates 
 8. Load tests measure connection setup, event latency, reconnect behavior, and delivery failure rates before any production cutover.
 
 This gate is a security requirement, not a completed migration. No AppDeploy app is present in the connected account, no source adapter has been deployed, and the existing mobile app transport has not been switched.
+
+
+## Candidate ownership proof protocol (reviewed 2027-01-01; not implemented)
+
+A possible way to close the connection-ownership gap using only the documented AppDeploy primitives is a server-issued, one-time challenge delivered over the exact candidate connection, then returned through an authenticated HTTP request:
+
+1. The mobile client calls a backend challenge route with its current `connection_id` and Firebase ID token.
+2. The backend verifies the Firebase token, validates the connection ID format, applies per-UID and per-connection rate limits, creates a cryptographically random challenge with a short expiry and one-time status in AppDeploy's database, and sends only the challenge ID and nonce to that exact connection using backend `ws.send(connection_id, payload)`.
+3. The client handles the challenge event on its own `conn.onMessage` callback and immediately posts the challenge ID and nonce to a separate HTTP response route using its own current Firebase ID token.
+4. The backend verifies that Firebase token independently, checks the stored challenge, expiry, connection ID, nonce hash, and unused status, then atomically consumes the challenge and creates a connection-owner binding for the UID from the verified token. A binding must never be overwritten by a different UID.
+5. The subscription route independently verifies the request's Firebase token and accepts the supplied connection ID only if a live binding already exists for exactly that verified UID. Conversation membership is still checked server-side for every subscription and sensitive event.
+6. Unsubscribe removes only the caller's own authorized subscription. Disconnects are handled by short-lived connection leases and cleanup; stale IDs must never be trusted indefinitely.
+
+Security rationale: a caller who submits another user's connection ID can cause a challenge to be delivered to that connection, but cannot read the nonce from their own client. The receiving client returns the nonce together with its own Firebase token, so the binding is made to the Firebase UID verified from the response—not to the UID that initiated the challenge. A caller cannot then subscribe using that connection ID because the binding UID will not match. This reasoning is only a protocol hypothesis until race, replay, substitution, and cross-user tests prove it.
+
+### Required implementation safeguards
+
+- Use a cryptographically secure random nonce; store only a hash of it, never log it, and compare in constant time where supported.
+- Challenges must be single-use, short-lived, bound to one exact connection ID, and consumed atomically with the binding write. Reject replay, expiry, mismatched connection IDs, and mismatched UIDs.
+- The binding must be create-once or conditionally renewable only by the same verified UID. Never permit a different UID to replace it.
+- Do not trust any UID, email, display name, or role supplied in the request body; derive identity only from a verified Firebase ID token.
+- Apply strict payload-size limits and rate limits. Do not expose the nonce in API responses, logs, analytics, or error messages.
+- A challenge delivery result of accepted/queued is not proof that the client received or answered it. Binding succeeds only after the authenticated response route validates the nonce.
+- Re-check Firebase token validity and Firestore conversation membership at subscription and event authorization boundaries; connection binding is not a substitute for membership checks.
+- Use AppDeploy database transactions/conditional writes for one-time challenge consumption and immutable binding creation. Handle unknown transaction outcomes by reconciling the original challenge/binding receipt; do not blindly retry.
+- Define connection lease renewal, unsubscribe, disconnect cleanup, and bounded storage before load testing. Do not use an unbounded scan of challenge or connection tables.
+- Keep private chat delivery disabled until a prototype passes automated adversarial tests and AppDeploy platform behavior is verified in a Preview environment.
+
+### New adversarial tests required
+
+1. User A requests a challenge for User B's connection; only B can complete it, and the resulting binding belongs to B.
+2. User A cannot complete B's challenge with A's Firebase token, even if A learns the challenge ID.
+3. Replaying a consumed nonce or submitting it after expiry fails.
+4. A challenge for connection X cannot bind connection Y.
+5. Concurrent responses cannot create two owners or replace an existing owner.
+6. A bound connection cannot be subscribed by a different Firebase UID.
+7. A disconnected or expired connection lease cannot receive private events after cleanup.
+8. Challenge flooding is rate-limited without exhausting AppDeploy database quotas.
+9. Firebase token expiry/revocation and conversation membership changes are enforced at the documented authorization boundaries.
+10. The mobile client automatically answers only challenges delivered on its own active connection and never forwards challenge nonces to application logs or telemetry.
+
+### Updated decision
+
+The challenge-response pattern is a **candidate design**, not proof that the ownership gate is already closed. It uses documented AppDeploy capabilities (`ws.send`, frontend `conn.onMessage`, authenticated application HTTP routes, and transactional database writes), but its behavior and security properties must be validated in an isolated Preview before any private subscription or production cutover. Until those tests pass, retain the current Firebase Firestore message listeners and do not move private chat events to AppDeploy.

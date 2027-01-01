@@ -140,8 +140,8 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
         setError('يجب أن يكون العمر 13 عاماً على الأقل بناءً على تاريخ الميلاد.');
         return;
       }
-      if (!phone.trim() && !email.trim()) {
-        setError('يرجى إدخال رقم الهاتف أو البريد الإلكتروني.');
+      if (!email.trim()) {
+        setError('البريد الإلكتروني مطلوب للتسجيل، ورقم الهاتف اختياري.');
         return;
       }
     }
@@ -421,7 +421,7 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-semibold text-[var(--nox-text)] mb-1">
-                        رقم الهاتف
+                        رقم الهاتف (اختياري)
                       </label>
                       <div className="relative">
                         <Phone className="w-4 h-4 text-[var(--nox-muted)] absolute right-3 top-3" />
@@ -437,12 +437,13 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
                     </div>
                     <div>
                       <label className="block text-xs font-semibold text-[var(--nox-text)] mb-1">
-                        البريد الإلكتروني
+                        البريد الإلكتروني (مطلوب)
                       </label>
                       <div className="relative">
                         <Mail className="w-4 h-4 text-[var(--nox-muted)] absolute right-3 top-3" />
                         <input
                           type="email"
+                          required
                           value={email}
                           onChange={(e) => setEmail(e.target.value)}
                           placeholder="name@example.com"

@@ -279,16 +279,19 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
         {/* Auth Card */}
         <section className="w-full">
           <div className="bg-[var(--nox-surface)] border border-[var(--nox-border)] rounded-3xl p-5 sm:p-7 space-y-5 shadow-sm">
-            {/* Cloud Sign In */}
+            {/* Email Registration Shortcut */}
             <div className="space-y-2">
               <button
                 type="button"
-                onClick={handleGoogleSignIn}
+                onClick={() => {
+                  setAuthTab('register');
+                  setError(null);
+                }}
                 disabled={loading}
                 className="w-full py-3 px-5 rounded-full bg-nox-gradient hover:opacity-95 text-white font-bold text-sm flex items-center justify-center gap-2.5 transition-opacity cursor-pointer disabled:opacity-60 shadow-sm"
               >
-                <Zap className="w-4 h-4" />
-                الدخول السحابي الموحد عبر Google (حفظ دائم)
+                <Mail className="w-4 h-4" />
+                التسجيل بالبريد الإلكتروني
               </button>
             </div>
 

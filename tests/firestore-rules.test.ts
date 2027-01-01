@@ -6,7 +6,7 @@ import {
   assertFails,
   type RulesTestEnvironment,
 } from '@firebase/rules-unit-testing';
-import { doc, getDoc, setDoc } from 'firebase/firestore';
+import { doc, getDoc, serverTimestamp, setDoc } from 'firebase/firestore';
 
 const projectId = 'demo-wasl-nox-rules';
 let env: RulesTestEnvironment;
@@ -83,5 +83,24 @@ test('even verified clients cannot create wallets directly', async () => {
     earningsDiamonds: 0,
     withdrawnNxc: 0,
     updatedAt: new Date(),
+  }));
+});
+
+test('unverified new users are currently blocked from Firestore conversations and messages', async () => {
+  const db = env.authenticatedContext('new-user', {
+    email: 'new@example.test',
+    email_verified: false,
+  }).firestore();
+
+  // Known policy mismatch: product registration does not require email verification,
+  // while current conversation and message rules require email_verified == true.
+  await assertFails(getDoc(doc(db, 'conversations/conversation-1')));
+  await assertFails(getDoc(doc(db, 'conversations/conversation-1/messages/message-1')));
+  await assertFails(setDoc(doc(db, 'conversations/conversation-1/messages/message-1'), {
+    senderUid: 'new-user',
+    senderName: 'New User',
+    kind: 'text',
+    content: 'Hello',
+    createdAt: serverTimestamp(),
   }));
 });

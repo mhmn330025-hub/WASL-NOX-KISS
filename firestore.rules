@@ -905,7 +905,7 @@ service cloud.firestore {
           && (userId == request.auth.uid || getAfter(/databases/$(database)/documents/conversations/$(convId)).data.createdBy == request.auth.uid)
           && incoming().userId == userId
           && incoming().joinedAt == request.time;
-        allow update: if isValidId(convId) && isValidId(userId) && isOwner(userId)
+        allow update: if isValidId(convId) && isValidId(userId) && isSignedIn() && request.auth.uid == userId
           && isValidConversationMember(incoming())
           && incoming().userId == existing().userId
           && incoming().joinedAt == existing().joinedAt

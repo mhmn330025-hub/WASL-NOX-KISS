@@ -45,9 +45,14 @@ Do not mix the two approaches implicitly. A Firebase UID and a local NOX UID mus
 - Keep B2 private; do not expose permanent public URLs.
 - Test cross-account and cross-conversation access denial before switching uploads from local disk.
 
-## Decision required before implementation
+## Approved direction (2027-01-01)
 
-The repository alone cannot determine whether the intended long-term identity authority is the local NOX account system or Firebase Authentication. The safe default for the current phase is to preserve both existing flows and avoid changing Firestore rules until the authoritative identity and durable session design are selected.
+The user approved Firebase Authentication as the unified authentication identity for new accounts only, with no email-verification requirement for signup. Existing accounts and existing login behavior remain untouched; no legacy account inventory, matching, linking, import, or migration is authorized.
+
+This decision selects Firebase as the authentication authority, but it does not by itself settle durable profile/wallet storage or grant unverified users access to Firestore. The existing rules still require verified email for most collections. Do not weaken the global helper. Use the staged implementation and emulator-test gates in `docs/architecture/identity-bridge-plan.md`.
+
+Phone-only signup without OTP cannot prove possession of the number. Treat phone as an unverified contact/login alias only; do not auto-link accounts or mark the phone verified. A Firebase custom-token path requires server-side Firebase Admin credentials held in the deployment secret manager.
+
 
 ## Explicit non-changes
 

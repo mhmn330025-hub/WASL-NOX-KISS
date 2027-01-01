@@ -1887,16 +1887,13 @@ export function LiveModule({
 
   return (
     <div className="space-y-5">
-      {/* Header Banner */}
+      {/* Live section header */}
       <div className="bg-[var(--nox-surface)] border border-[var(--nox-border)] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
         <div>
           <h1 className="text-xl font-bold text-[var(--nox-text)] flex items-center gap-2">
             <Radio className="w-5 h-5 text-[#E1306C]" />
-            NOX LIVE · البث المباشر بأسلوب سوبر لايف
+            NOX LIVE · البث المباشر
           </h1>
-          <p className="text-xs text-[var(--nox-muted)] mt-1">
-            بث فردي وجماعي متعدد المقاعد، هدايا كومبو متحركة، تحديات PK، وقفل اللايف برقم سري أو تذكرة NXC.
-          </p>
         </div>
         <button
           type="button"
@@ -1904,7 +1901,7 @@ export function LiveModule({
           className="px-5 py-2.5 rounded-full bg-nox-gradient hover:opacity-95 text-white font-extrabold text-xs inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shadow-md"
         >
           <Sparkles className="w-4 h-4" />
-          ابدأ بث سوبر لايف
+          ابدأ البث المباشر الآن
         </button>
       </div>
 

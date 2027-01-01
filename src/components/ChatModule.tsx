@@ -753,17 +753,6 @@ export function ChatModule({
         return next;
       });
 
-      if (wsRef.current?.readyState === WebSocket.OPEN) {
-        wsRef.current.send(
-          JSON.stringify({
-            type: 'chat:message_edit',
-            messageId: targetMsg.id,
-            content: nextContent,
-            editedAt,
-          }),
-        );
-      }
-
       if (session.authMode === 'firebase' && !activeConv.id.startsWith('conv_')) {
         try {
           await editChatMessage(activeConv.id, targetMsg.id, nextContent);
@@ -958,16 +947,6 @@ export function ChatModule({
       if (session.authMode !== 'firebase') writeLocalMsgs(activeConv.id, next);
       return next;
     });
-
-    if (wsRef.current?.readyState === WebSocket.OPEN) {
-      wsRef.current.send(
-        JSON.stringify({
-          type: 'chat:message_view_once',
-          messageId: msg.id,
-          viewedOnceAt: viewedIso,
-        }),
-      );
-    }
 
     if (session.authMode === 'firebase' && !activeConv.id.startsWith('conv_')) {
       try {

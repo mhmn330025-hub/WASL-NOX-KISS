@@ -52,3 +52,35 @@ The server mounts `/uploads` with `express.static`. Anyone who knows a generated
 ## No changes made
 
 No Firestore rules, Firebase configuration, account settings, user records, login behavior, or storage permissions were changed. This is an audit of the checked-in rules and current server code, not a claim that deployed Firebase rules were inspected or modified.
+
+## New-account / unverified-email access map
+
+A focused read of the current rule blocks confirms the signup blocker is not limited to one profile read:
+
+| Collection / area | Current unverified-user result | Security boundary to preserve |
+|---|---|---|
+| `users_public/{uid}` | Own profile get/create denied because `isVerifiedUser()` is required by get and `isOwner()` | Own-UID access only; public profile fields and strict create/update allowlists |
+| `users_private/{uid}` | Own get/create already use `isOwner()`, which currently requires verified email | Self-only PII and privacy settings |
+| `nox_ids/{noxId}` | Lookup and claim creation denied | Unique claim must be atomic; no list access |
+| `wallets/{uid}` | Own get/create use `isOwner()`; creation is limited to the initial 100 NXC state; updates require verified user | No client-controlled balance changes beyond the explicitly validated one-time bootstrap; all later credits/debits require ledger-linked constraints |
+| `wallet_transactions/{txId}` | Read and create denied | Immutable ledger; server/admin-only financial authority must be maintained |
+| `reward_claims/{claimId}` | Read/create denied | Idempotent claims; never allow replay or arbitrary credits |
+| Social, content, chat, live, store, notifications and settings collections | Most reads/writes require `isVerifiedUser()` directly or through `isOwner()` | Each collection needs its own ownership, visibility, membership, and operation policy; no blanket signed-in bypass |
+| `admins`, `admin_audit_logs`, admin-only writes | Admin paths still depend on verified-user/admin checks | Never grant admin by client profile data or unverified email |
+
+### Important bootstrap finding
+
+The current new-profile client flow writes `users_public`, `users_private`, `wallets`, and a `wallet_transactions` welcome-bonus record from the browser. The current rules constrain some of these writes, but the application must not treat a client-side balance write as the financial source of truth. The registration redesign must separate identity/profile bootstrap from financial provisioning and must make any initial reward idempotent and server-authorized. No balance or ledger write was performed during this audit.
+
+### Required emulator test cases before rules edits
+
+1. Unverified new Firebase user can create/read only the minimum self-owned onboarding profile documents required to complete signup.
+2. The same user cannot read another user's private profile, wallet, transactions, NOX ID private data, or conversation content.
+3. Unverified users cannot access admin documents, admin logs, system controls, recharge/payout operations, or perform wallet updates/credits.
+4. A new user's NOX ID claim is unique under concurrent attempts and cannot be reassigned.
+5. Profile retries are idempotent and cannot reset an existing profile or wallet.
+6. Verified users retain the existing allowed behavior.
+7. Anonymous, expired, invalid-project, and unauthenticated requests remain denied.
+8. Every changed collection has both positive and negative tests; a passing signup test alone is insufficient.
+
+No rules, app code, user records, wallet balances, or deployed Firebase settings were changed by this supplemental review.

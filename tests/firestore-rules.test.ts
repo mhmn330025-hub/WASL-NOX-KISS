@@ -66,3 +66,20 @@ test('unverified users cannot write wallet transactions or reward claims', async
     amountNxc: 100,
   }));
 });
+
+test('even verified clients cannot create wallets directly', async () => {
+  const db = env.authenticatedContext('verified-user', {
+    email: 'verified@example.test',
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(setDoc(doc(db, 'wallets/verified-user'), {
+    uid: 'verified-user',
+    balanceNxc: 100,
+    totalEarnedNxc: 100,
+    totalSpentNxc: 0,
+    earningsDiamonds: 0,
+    withdrawnNxc: 0,
+    updatedAt: new Date(),
+  }));
+});

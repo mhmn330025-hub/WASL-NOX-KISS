@@ -40,5 +40,8 @@ export default defineConfig(() => {
       // Disable file watching when DISABLE_HMR is true to save CPU during agent edits.
       watch: process.env.DISABLE_HMR === 'true' ? null : {},
     },
+    preview: {
+      allowedHosts: ['00b6b2a5-ae50-4bc4-8037-06ccdb9bbeba--4173.southcentralus.adcproxy.io'],
+    },
   };
 });

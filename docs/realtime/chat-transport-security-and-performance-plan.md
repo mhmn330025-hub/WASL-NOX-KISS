@@ -56,3 +56,20 @@ Date: 2027-01-01
 - `isVerifiedUser()`, `isOwner()`, and `isAdmin()` remain unchanged globally. User-private records, wallet/ledger, rewards, NOX IDs, administrative actions, and all other non-chat rules retain their existing verification requirements.
 - Emulator tests now cover an unverified member reading and sending a message, an unverified non-member being denied, another user's mute setting being protected, and the existing private/wallet/NOX ID restrictions.
 - This change is committed only to `cleanup-demo-content`. It has not been deployed to Firebase production. The emulator/CI result must be checked before treating the rules as validated.
+
+## WebSocket hardening implemented on the development branch
+
+- WebSocket server payload ceiling is set to 512 KiB.
+- The server no longer trusts client-supplied UID, display name, username, level, or avatar in `auth:identify`. It requires an ID/session token and validates it through the existing server-side `verifyAnyUserRequest()` path before assigning the connection identity. Authentication must complete before any other WebSocket event is accepted.
+- Authentication acknowledgements are now `auth:ok` and `auth:error`. The ChatModule obtains the current Firebase ID token (or local session token) and waits for `auth:ok` before attempting a chat subscription.
+- Firebase chat subscriptions are accepted only after the server confirms the user's membership from Firestore using the user's ID token. Membership is rechecked at most every 10 seconds while chat-scoped events are active, avoiding a Firestore network round-trip for every typing event while bounding stale membership.
+- WebSocket traffic is rate-limited per authenticated UID. Event IDs are namespaced by UID to prevent one user from suppressing another user's event by reusing an ID.
+- Client-supplied chat message objects are no longer broadcast by WebSocket. Message persistence and delivery remain on Firestore snapshots. WebSocket message-edit and view-once relay events are also disabled; Firestore remains authoritative for those updates.
+- Call accept/reject/end actions now require the call record to belong to the currently authorized conversation; only the callee can accept or reject a ringing call.
+- These changes are development-branch code only. No production deployment or Firebase production rules change was performed.
+
+## Remaining integration dependency
+
+- The current email/password form in `AuthGate.tsx` still posts to the local `/api/v1/auth/register` and `/api/v1/auth/login` endpoints and creates `local_api` sessions; it has not yet been wired to the approved Firebase email/password functions. Local API sessions can authenticate general WebSocket traffic, but they are deliberately not permitted to subscribe to Firestore conversations because the server cannot prove Firestore membership for a local-only identity.
+- Therefore, end-to-end Firestore chat over the secured WebSocket path for email/password accounts depends on completing the Firebase Auth integration and safe profile bootstrap. Google sign-in already uses Firebase, but its full account/profile bootstrap path must also be verified.
+- Do not loosen this restriction to make local sessions appear to work. Complete Firebase Auth integration and tests first.

@@ -144,6 +144,13 @@ test('unverified authenticated members can read and send chat messages, but non-
     email: 'outsider@example.test',
     email_verified: false,
   }).firestore();
+  await assertFails(setDoc(doc(outsiderDb, 'conversations/conversation-1/members/outsider'), {
+    userId: 'outsider',
+    displayName: 'Outsider',
+    username: 'outsider',
+    role: 'member',
+    joinedAt: serverTimestamp(),
+  }));
   await assertFails(getDoc(doc(outsiderDb, 'conversations/conversation-1')));
   await assertFails(updateDoc(doc(outsiderDb, 'conversations/conversation-1/members/new-user'), { muted: false }));
   await assertFails(getDoc(doc(outsiderDb, 'conversations/conversation-1/messages/message-1')));

@@ -470,37 +470,6 @@ export function StoreModule({
       {/* TAB 1: AMAZON-STYLE MARKETPLACE */}
       {storeTab === 'shop' && (
         <div className="space-y-6">
-          {/* Editorial Storefront Hero */}
-          <section className="relative overflow-hidden rounded-3xl border border-[var(--nox-border)] bg-gradient-to-br from-slate-950 via-slate-900 to-[#4a1740] text-white min-h-[210px] sm:min-h-[250px] flex items-end">
-            <div className="relative z-10 w-full p-5 sm:p-7 flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div className="space-y-2 max-w-xl">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300">
-                  <Coins className="w-3.5 h-3.5" />
-                  <span>العملة الرسمية للشراء والبيع: عملة نوكس (NXC)</span>
-                </div>
-                <h2 className="text-xl sm:text-3xl font-black leading-tight">
-                  متجر نوكس العالمي · منتجات حصرية وتجار معتمدون
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-200">
-                  اشترِ إلكترونياتك، أزياءك، وعطورك المفضلة بأمان تام باستخدام رصيد NXC مع تتبع مباشر لكل طلب.
-                </p>
-              </div>
-              <div className="bg-black/60 backdrop-blur-md border border-white/15 rounded-2xl p-3.5 shrink-0 space-y-1 min-w-[200px]">
-                <div className="text-[11px] text-slate-300">رصيدك المتاح للشراء</div>
-                <div className="text-xl font-black font-mono-num text-amber-300">
-                  {walletBalanceNxc.toLocaleString()} NXC
-                </div>
-                <button
-                  type="button"
-                  onClick={onNavigateWallet}
-                  className="text-[11px] font-bold text-pink-300 hover:underline cursor-pointer"
-                >
-                  شحن رصيد NXC من المحفظة ←
-                </button>
-              </div>
-            </div>
-          </section>
-
           {/* Search, Category Filter & Sort Toolbar */}
           <section className="bg-[var(--nox-surface)] border border-[var(--nox-border)] rounded-3xl p-4 space-y-3 shadow-sm">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3">

@@ -6,6 +6,7 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  sendPasswordResetEmail,
   updateProfile,
 } from 'firebase/auth';
 import {
@@ -45,6 +46,7 @@ export const registerWithEmailPassword = async (email: string, password: string,
   if (displayName?.trim()) await updateProfile(credential.user, { displayName: displayName.trim() });
   return credential;
 };
+export const sendFirebasePasswordReset = (email: string) => sendPasswordResetEmail(auth, email.trim());
 export const signInWithEmailPassword = (email: string, password: string) =>
   signInWithEmailAndPassword(auth, email.trim(), password);
 export const signInWithGoogle = () => signInWithPopup(auth, googleProvider);

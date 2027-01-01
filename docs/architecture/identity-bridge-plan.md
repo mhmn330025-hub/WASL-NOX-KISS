@@ -59,21 +59,48 @@ Do not create this table until the existing auth/profile triggers, foreign keys,
 - Add integration tests for duplicate signup, duplicate provider mapping, wrong Firebase project/audience, expired/revoked token, account-link proof, banned/suspended users, retry/idempotency, and rollback.
 - Do not deploy schema changes or alter production RLS until a reviewed migration and explicit approval are available.
 
-## Decisions for the new-user-only phase
+## Approved direction for new accounts (2027-01-01)
 
-- Existing account inventory and account matching are explicitly out of scope. Do not query or import existing Firebase Auth users, Supabase users, or legacy local accounts.
-- Existing email/phone + password registration and login remain untouched during this phase.
-- New Google registrations must be verified server-side using Firebase Admin SDK before any NOX identity is created.
-- The Firebase Admin SDK is not currently declared in `package.json` or `package-lock.json`. Do not add an unpinned dependency or hand-edit a lockfile without a reproducible package-manager install and lockfile validation.
-- No backend Firebase Admin credential or deployment-secret configuration has been confirmed. The public Firebase web config in `firebase-applet-config.json` is not an Admin credential and must never be used as one.
-- The existing Express account/session store uses in-memory Maps and is not a durable identity store. Do not provision a permanent new user there as though it were production-ready or multi-instance safe.
-- Before provisioning new accounts, choose and verify the durable canonical identity store and transaction/idempotency strategy. Existing Supabase tables and wallet ownership must be reviewed before any schema or auth writes.
-- Do not change the client Google sign-in handler until the backend verifier, durable identity provisioning, and tests are ready.
+The user approved Firebase Authentication as the unified authentication identity for **new accounts only**, with no email-verification requirement for signup. Existing accounts and existing sign-in behavior remain untouched; no legacy account inventory, matching, import, linking, or migration is authorized in this phase.
+
+### Required implementation shape
+
+- Firebase UID is the authentication subject for each newly provisioned account. Never trust a client-supplied UID; derive it from a verified Firebase ID token.
+- Email/password signup may use Firebase Authentication without sending a verification email. Email remains unverified unless the user later verifies it.
+- Phone-only signup without OTP cannot prove possession of the phone number. If retained, phone is an unverified contact/login alias only; never mark it verified, use it to auto-link an account, or treat it as proof of identity.
+- A no-OTP phone signup requires a server-issued Firebase custom token, which in turn requires Firebase Admin credentials. Do not emulate a verified phone login or invent an email alias.
+- Firebase Admin credentials must be added only through the confirmed deployment secret manager. The public Firebase web config is not an Admin credential.
+- The canonical profile/data store and durable session strategy must be finalized before provisioning accounts. The current server Maps are process-local and are not production durable. Do not silently make Supabase and Firestore competing identity authorities.
+- Existing Supabase wallet identities must not be assumed to match Firebase UIDs. No wallet or transaction writes/migrations are included in this phase.
+
+### Firestore access boundary
+
+- Current `firestore.rules` requires `email_verified == true` for most application collections through `isVerifiedUser()`. Therefore a new unverified Firebase account will authenticate successfully but will not automatically have the current client-side Firestore permissions.
+- Do not change `isVerifiedUser()` globally and do not set a fabricated `email_verified` claim.
+- Before changing rules, add Firebase Emulator configuration and automated rules tests. Then review every affected collection independently, especially users_private, conversations/messages, wallets, wallet_transactions, payment/recharge/payout requests, admin records, and media metadata.
+- For collections where unverified users must have access, define narrowly scoped signed-in-user rules with ownership, field allowlists, membership checks, and server-only financial/admin operations. Sensitive data must remain protected.
+- If the required rules cannot be proven safe in emulator tests, keep those operations behind server APIs instead of relaxing Firestore access.
+
+### Rollout constraints
+
+- Build and test new-account registration independently from existing login.
+- Do not create or link accounts based on matching email/phone strings from old systems.
+- Do not enumerate Firebase Auth users or legacy local accounts.
+- Do not write wallet balances, NXC transactions, gifts, messages, or existing profiles during identity provisioning.
+- Preserve API contracts until a replacement flow has passed tests.
+- Do not deploy or alter production Firebase rules without a separate explicit approval after test results are reviewed.
 
 ## Next implementation unit
 
-Prepare the server-side Firebase Admin integration only after the deployment environment can securely provide Admin credentials and the repository can update dependencies with a valid lockfile. Then implement a token-verification-only endpoint and tests that reject invalid, expired, revoked, and wrong-project tokens. It must not enumerate or import existing users. Follow with a separately reviewed, idempotent new-user provisioning step after the canonical identity store is confirmed. Do not migrate passwords, wallets, messages, or profile data in this phase.
+1. Add a reproducible Firebase Emulator test setup and baseline tests for the current rules. Do not edit production rules yet.
+2. Confirm the deployment secret manager can securely hold Firebase Admin credentials. Do not request or accept service-account JSON in chat or commit it.
+3. Add Firebase Admin SDK with a reproducible package-manager install and validated lockfile; do not hand-edit the lockfile.
+4. Implement server-side ID-token verification and, separately, a custom-token path for phone-only accounts if the user retains that no-OTP signup option.
+5. Decide and implement durable new-account profile provisioning with idempotency. Keep it separate from legacy account data and wallet state.
+6. Design least-privilege Firestore rules for unverified new users collection by collection, then run emulator tests for allowed and denied access, including cross-user and cross-conversation attempts.
+7. Only after test results are reviewed, ask for approval before changing deployed Firebase rules or production auth behavior.
 
+No application code, dependencies, Firebase rules, accounts, sessions, Supabase data, B2 objects, or deployment settings were changed by this plan update.
 
 ## Backend runtime and deployment readiness review
 

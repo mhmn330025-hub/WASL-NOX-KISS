@@ -15,7 +15,7 @@ import {
   Sun,
   Moon,
 } from 'lucide-react';
-import { signInWithGoogle } from '../lib/firebase';
+import { registerWithEmailPassword, signInWithEmailPassword, signInWithGoogle } from '../lib/firebase';
 import { NOX_ASSETS, type NoxGender, type NoxSessionUser } from '../types/nox';
 import { calculateAgeFromBirthDate, isValidNoxIdFormat, normalizeNoxId } from '../services/noxData';
 
@@ -126,103 +126,34 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
   const handleLocalSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-
     if (authTab === 'register') {
-      if (!isValidNoxIdFormat(noxId)) {
-        setError('يرجى اختيار معرف NOX ID صالح (3 إلى 24 حرفاً إنجليزياً أو أرقاماً أو _ أو -).');
-        return;
-      }
-      if (!gender) {
-        setError('يرجى اختيار النوع (ذكر أو أنثى) لإتمام التسجيل.');
-        return;
-      }
-      if (previewAge === null || previewAge < 13) {
-        setError('يجب أن يكون العمر 13 عاماً على الأقل بناءً على تاريخ الميلاد.');
-        return;
-      }
-      if (!email.trim()) {
-        setError('البريد الإلكتروني مطلوب للتسجيل، ورقم الهاتف اختياري.');
-        return;
-      }
+      if (!isValidNoxIdFormat(noxId)) { setError('يرجى اختيار معرف NOX ID صالح (3 إلى 24 حرفاً إنجليزياً أو أرقاماً أو _ أو -).'); return; }
+      if (!gender) { setError('يرجى اختيار النوع (ذكر أو أنثى) لإتمام التسجيل.'); return; }
+      if (previewAge === null || previewAge < 13) { setError('يجب أن يكون العمر 13 عاماً على الأقل بناءً على تاريخ الميلاد.'); return; }
+      if (!email.trim()) { setError('البريد الإلكتروني مطلوب للتسجيل، ورقم الهاتف اختياري.'); return; }
     }
-
     setLoading(true);
     try {
-      const endpoint = authTab === 'register' ? '/api/v1/auth/register' : '/api/v1/auth/login';
-      const body =
-        authTab === 'register'
-          ? {
-              displayName,
-              username,
-              noxId: normalizeNoxId(noxId),
-              phone: phone.trim(),
-              email: email.trim(),
-              password,
-              birthDate: birthDateIso,
-              gender,
-              allowPhoneSearch,
-              showGender,
-              acceptedTerms,
-            }
-          : {
-              identifier: loginIdentifier,
-              password,
-            };
-
-      const res = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.error || 'تعذر إتمام العملية.');
+      if (authTab === 'register') {
+        await registerWithEmailPassword(email.trim(), password, displayName.trim());
+      } else {
+        if (!loginIdentifier.includes('@')) throw new Error('سجّل الدخول باستخدام البريد الإلكتروني وكلمة المرور.');
+        await signInWithEmailPassword(loginIdentifier.trim(), password);
       }
-
-      const u = data.user;
-      onLocalAuthenticated({
-        authMode: 'local_api',
-        token: data.token,
-        uid: u.uid,
-        email: u.email,
-        phone: u.phone,
-        gender: u.gender,
-        calculatedAge: u.calculatedAge,
-        birthDate: u.birthDate,
-        allowPhoneSearch: Boolean(u.allowPhoneSearch),
-        showGender: Boolean(u.showGender),
-        noxIdLastChangedAt: u.noxIdLastChangedAt || undefined,
-        needsOnboarding: false,
-        isAdmin: u.role !== 'user',
-        profile: {
-          uid: u.uid,
-          noxId: u.noxId,
-          username: u.username,
-          displayName: u.displayName,
-          bio: u.bio || 'عضو في منصة NOX ⚡',
-          avatarUrl: u.avatarUrl || NOX_ASSETS.emblem,
-          coverUrl: u.coverUrl || NOX_ASSETS.cover,
-          level: u.level || 1,
-          xp: u.xp || 0,
-          verified: Boolean(u.verified),
-          showGender: Boolean(u.showGender),
-          ...(u.showGender ? { gender: u.gender } : {}),
-          isAdult: Boolean(u.isAdult),
-          followersCount: u.followersCount || 0,
-          followingCount: u.followingCount || 0,
-          friendsCount: u.friendsCount || 0,
-          giftsReceivedCount: u.giftsReceivedCount || 0,
-          giftsSentCount: u.giftsSentCount || 0,
-          isBanned: false,
-          createdAt: u.createdAt,
-          updatedAt: u.updatedAt || u.createdAt,
-        },
-      });
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'حدث خطأ أثناء المصادقة.');
-    } finally {
-      setLoading(false);
-    }
+      const code = (err as { code?: string })?.code || '';
+      const messages: Record<string, string> = {
+        'auth/email-already-in-use': 'هذا البريد مسجل بالفعل. انتقل إلى تسجيل الدخول.',
+        'auth/invalid-email': 'صيغة البريد الإلكتروني غير صحيحة.',
+        'auth/weak-password': 'كلمة المرور ضعيفة؛ استخدم 6 أحرف على الأقل.',
+        'auth/invalid-credential': 'البريد الإلكتروني أو كلمة المرور غير صحيحة.',
+        'auth/user-disabled': 'هذا الحساب معطّل.',
+        'auth/too-many-requests': 'محاولات كثيرة. انتظر قليلًا ثم حاول مجددًا.',
+        'auth/network-request-failed': 'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.',
+        'auth/operation-not-allowed': 'تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication.',
+      };
+      setError(messages[code] || (err instanceof Error ? err.message : 'حدث خطأ أثناء المصادقة.'));
+    } finally { setLoading(false); }
   };
 
   const handleRecovery = async (e: FormEvent) => {
@@ -321,14 +252,14 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
               {authTab === 'login' ? (
                 <div>
                   <label className="block text-xs font-semibold text-[var(--nox-text)] mb-1.5">
-                    رقم الهاتف أو البريد الإلكتروني أو NOX ID
+                    البريد الإلكتروني
                   </label>
                   <input
-                    type="text"
+                    type="email"
                     required
                     value={loginIdentifier}
                     onChange={(e) => setLoginIdentifier(e.target.value)}
-                    placeholder="مثال: ahmed_nox أو 01001234567 أو name@example.com"
+                    placeholder="name@example.com"
                     className="w-full bg-[var(--nox-bg)] border border-[var(--nox-border)] focus:border-[#E1306C] rounded-2xl px-4 py-2.5 text-sm text-[var(--nox-text)] outline-none"
                   />
                 </div>

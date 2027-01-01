@@ -10,7 +10,8 @@ export interface PostgresIntegrationConfig {
 
 export interface PostgresQueryHealth {
   adapter: 'postgres';
-  status: 'ready_for_connection' | 'not_configured';
+  status: 'configured_unverified' | 'not_configured';
+  connection: 'not_tested';
   schemaMigrationFile: string;
   sslEnabled: boolean;
 }
@@ -20,14 +21,20 @@ export function getPostgresIntegrationConfig(
 ): PostgresIntegrationConfig {
   const rawUrl = (env.DATABASE_URL || '').trim();
   const sslEnabled = env.PG_SSL !== 'false';
-  const poolMin = Math.max(1, Number(env.PG_POOL_MIN) || 2);
-  const poolMax = Math.max(poolMin, Number(env.PG_POOL_MAX) || 20);
+  const parsedMin = Number(env.PG_POOL_MIN);
+  const poolMin = Math.max(1, Number.isFinite(parsedMin) && parsedMin > 0 ? parsedMin : 2);
+  const parsedMax = Number(env.PG_POOL_MAX);
+  const poolMax = Math.max(poolMin, Number.isFinite(parsedMax) && parsedMax > 0 ? parsedMax : 20);
 
   let connectionPreview = 'unconfigured';
   if (rawUrl) {
     try {
       const parsed = new URL(rawUrl);
-      connectionPreview = `${parsed.protocol}//${parsed.hostname}:${parsed.port || '5432'}${parsed.pathname}`;
+      if (!['postgres:', 'postgresql:'].includes(parsed.protocol) || !parsed.hostname) {
+        connectionPreview = 'invalid_dsn_format';
+      } else {
+        connectionPreview = `${parsed.protocol}//${parsed.hostname}:${parsed.port || '5432'}${parsed.pathname}`;
+      }
     } catch {
       connectionPreview = 'invalid_dsn_format';
     }
@@ -48,7 +55,8 @@ export function getPostgresReadinessStatus(
   const cfg = getPostgresIntegrationConfig(env);
   return {
     adapter: 'postgres',
-    status: cfg.configured ? 'ready_for_connection' : 'not_configured',
+    status: cfg.configured ? 'configured_unverified' : 'not_configured',
+    connection: 'not_tested',
     schemaMigrationFile: 'database/migrations/001_initial_schema.sql',
     sslEnabled: cfg.sslEnabled,
   };

@@ -6,6 +6,7 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI } from '@google/genai';
+import { getPostgresReadinessStatus } from './server/integrations/postgres';
 
 dotenv.config();
 
@@ -905,6 +906,9 @@ app.get('/api/v1/health', (_req: Request, res: Response) => {
   res.json({
     ok: true,
     platform: 'NOX – نوكس ⚡',
+    dependencies: {
+      postgres: getPostgresReadinessStatus(),
+    },
     activeKissRooms: kissRooms.size,
     maxKissRooms: MAX_KISS_ROOMS,
     agoraPoolProjects: agoraProjects.size,

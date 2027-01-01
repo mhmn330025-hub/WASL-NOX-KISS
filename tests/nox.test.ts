@@ -14,6 +14,7 @@ describe('NOX Platform Integration Readiness & Config Hygiene', () => {
   it('parses PostgreSQL readiness safely without exposing credentials', () => {
     const emptyStatus = getPostgresReadinessStatus({});
     assert.equal(emptyStatus.status, 'not_configured');
+    assert.equal(emptyStatus.connection, 'not_tested');
     assert.equal(emptyStatus.schemaMigrationFile, 'database/migrations/001_initial_schema.sql');
 
     const cfg = getPostgresIntegrationConfig({
@@ -27,6 +28,18 @@ describe('NOX Platform Integration Readiness & Config Hygiene', () => {
     assert.equal(cfg.poolMax, 25);
     assert.ok(!cfg.connectionPreview.includes('secret_pass'));
     assert.ok(cfg.connectionPreview.includes('db.example.com:5432/nox_prod'));
+
+    const configuredStatus = getPostgresReadinessStatus({
+      DATABASE_URL: 'postgresql://nox_user:secret_pass@db.example.com:5432/nox_prod?sslmode=require',
+    });
+    assert.equal(configuredStatus.status, 'configured_unverified');
+    assert.equal(configuredStatus.connection, 'not_tested');
+
+    const invalidProtocol = getPostgresIntegrationConfig({
+      DATABASE_URL: 'https://db.example.com/nox_prod',
+    });
+    assert.equal(invalidProtocol.configured, false);
+    assert.equal(invalidProtocol.connectionPreview, 'invalid_dsn_format');
   });
 
   it('detects Agora pool slots from environment without storing secrets', () => {
@@ -184,6 +197,12 @@ describe('Backend HTTP Security & Authorization Contracts', () => {
     const health = await fetch(`${baseUrl}/api/v1/health`);
     assert.equal(health.status, 200);
     assert.equal(health.headers.get('x-content-options') ?? health.headers.get('x-content-type-options'), 'nosniff');
+    const healthBody = (await health.json()) as {
+      dependencies: { postgres: { status: string; connection: string; schemaMigrationFile: string } };
+    };
+    assert.ok(['not_configured', 'configured_unverified'].includes(healthBody.dependencies.postgres.status));
+    assert.equal(healthBody.dependencies.postgres.connection, 'not_tested');
+    assert.equal(healthBody.dependencies.postgres.schemaMigrationFile, 'database/migrations/001_initial_schema.sql');
 
     const agoraList = await fetch(`${baseUrl}/api/v1/agora/projects`);
     assert.equal(agoraList.status, 403);

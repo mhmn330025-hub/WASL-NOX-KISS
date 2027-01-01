@@ -807,7 +807,7 @@ export function ChatModule({
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       wsRef.current.send(JSON.stringify({ type: 'chat:typing', isTyping: false }));
       if (session.authMode !== 'firebase' || activeConv.id.startsWith('conv_')) {
-        wsRef.current.send(JSON.stringify({ type: 'chat:message', message: optimistic }));
+
       }
     }
 
@@ -819,7 +819,7 @@ export function ChatModule({
           return withoutDup.map((m) => (m.id === tempId ? saved : m));
         });
         if (wsRef.current?.readyState === WebSocket.OPEN) {
-          wsRef.current.send(JSON.stringify({ type: 'chat:message', message: saved }));
+
         }
       } catch (err) {
         setBanner(err instanceof Error ? err.message : 'تعذر إرسال الرسالة.');
@@ -880,7 +880,7 @@ export function ChatModule({
       wsRef.current?.readyState === WebSocket.OPEN &&
       (session.authMode !== 'firebase' || activeConv.id.startsWith('conv_'))
     ) {
-      wsRef.current.send(JSON.stringify({ type: 'chat:message', message: newMsg }));
+
     }
 
     if (session.authMode === 'firebase' && !activeConv.id.startsWith('conv_')) {

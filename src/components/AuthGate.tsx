@@ -262,14 +262,6 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
           </span>
         </div>
 
-        <div className="hidden md:flex items-center gap-5 text-sm text-[var(--nox-muted)]">
-          <span>الحالات والمنشورات</span>
-          <span aria-hidden="true">·</span>
-          <span>الفيديوهات والدردشة</span>
-          <span aria-hidden="true">·</span>
-          <span>الغرف والمحفظة</span>
-        </div>
-
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
@@ -278,14 +270,6 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
             title={theme === 'dark' ? 'التبديل إلى الوضع النهاري' : 'التبديل إلى الوضع الليلي'}
           >
             {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
-          </button>
-          <button
-            type="button"
-            onClick={handleGoogleSignIn}
-            disabled={loading}
-            className="px-4 py-2 rounded-full bg-nox-gradient text-white font-bold text-xs sm:text-sm shadow-sm hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer disabled:opacity-60"
-          >
-            دخول موحد عبر Google
           </button>
         </div>
       </header>
@@ -306,9 +290,6 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
                 <Zap className="w-4 h-4" />
                 الدخول السحابي الموحد عبر Google (حفظ دائم)
               </button>
-              <p className="text-xs text-[var(--nox-muted)] text-center">
-                عند الدخول عبر Google ستقوم باختيار معرف NOX ID وتحديد تاريخ الميلاد والنوع لإكمال هويتك.
-              </p>
             </div>
 
             <div className="flex items-center gap-4">

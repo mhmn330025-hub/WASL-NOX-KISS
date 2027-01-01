@@ -476,7 +476,9 @@ export async function fetchPublicUsers(maxCount = 40): Promise<NoxUserPublic[]> 
   try {
     const q = query(collection(db, 'users_public'), where('isBanned', '==', false), limit(maxCount));
     const snap = await getDocs(q);
-    return snap.docs.map((d) => {
+    return snap.docs
+      .filter((d) => !LEGACY_DEMO_STORE_PRODUCT_IDS.has(d.id))
+      .map((d) => {
       const data = d.data();
       return {
         ...(data as Omit<NoxUserPublic, 'createdAt' | 'updatedAt'>),
@@ -3698,6 +3700,15 @@ import type {
   NoxStoreProduct,
 } from '../types/nox';
 
+// IDs used only by the former built-in demo storefront. Hide these old seeded records
+// without touching real merchants, products, orders, or member data.
+const LEGACY_DEMO_STORE_PRODUCT_IDS = new Set([
+  'prod_nox_headphones',
+  'prod_nox_smartwatch',
+  'prod_nox_fragrance',
+  'prod_nox_sneaker',
+]);
+
 export async function fetchStoreMerchants(session: NoxSessionUser): Promise<NoxStoreMerchant[]> {
   if (session.authMode === 'local_api') {
     const headers: Record<string, string> = {};
@@ -3854,7 +3865,9 @@ export async function fetchStoreProducts(
     const res = await fetch(`/api/v1/store/products${includeInactive ? '?includeInactive=1' : ''}`);
     if (!res.ok) return [];
     const data = await res.json();
-    return Array.isArray(data.products) ? data.products : [];
+    return Array.isArray(data.products)
+      ? data.products.filter((product: NoxStoreProduct) => !LEGACY_DEMO_STORE_PRODUCT_IDS.has(product.id))
+      : [];
   }
   try {
     const q = session.isAdmin

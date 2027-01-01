@@ -290,39 +290,10 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
         </div>
       </header>
 
-      {/* Main Split Viewport */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-12 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Editorial Showcase */}
-        <section className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
-          <p className="text-sm font-bold text-nox-gradient">
-            هوية موحدة · محفظة NXC واحدة · تجربة Instagram و WhatsApp و SUGO و X
-          </p>
-          <h1 className="text-3xl lg:text-5xl font-bold leading-tight text-[var(--nox-text)] text-balance">
-            اختر معرف NOX ID الخاص بك وتواصل بلا حدود.
-          </h1>
-          <p className="text-sm sm:text-base text-[var(--nox-muted)] leading-relaxed">
-            أنشئ حسابك بالمعرف الخاص بك، واستمتع بالمنشورات والحالات اليومية والفيديوهات القصيرة والدردشة الصوتية والمرئية والغرف التفاعلية بخصوصية كاملة.
-          </p>
-
-          <div className="rounded-3xl overflow-hidden border border-[var(--nox-border)] bg-gradient-to-br from-slate-950 via-slate-900 to-[#4a1740] min-h-[190px] flex items-end p-6 shadow-lg">
-            <div className="grid grid-cols-3 gap-4 w-full text-sm">
-              <div>
-                <div className="font-mono-num text-xl font-bold text-amber-400">NOX ID</div>
-                <div className="text-white/85 text-xs">معرّف باختيارك</div>
-              </div>
-              <div>
-                <div className="font-mono-num text-xl font-bold text-[#F56040]">100</div>
-                <div className="text-white/85 text-xs">غرفة تفاعلية</div>
-              </div>
-              <div>
-                <div className="font-mono-num text-xl font-bold text-white">0 PII</div>
-                <div className="text-white/85 text-xs">خصوصية تامة</div>
-              </div>
-            </div>
-          </div>        </section>
-
+      {/* Authentication Only */}
+      <main className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-8 flex items-start justify-center">
         {/* Auth Card */}
-        <section className="lg:col-span-7">
+        <section className="w-full">
           <div className="bg-[var(--nox-surface)] border border-[var(--nox-border)] rounded-3xl p-5 sm:p-7 space-y-5 shadow-sm">
             {/* Cloud Sign In */}
             <div className="space-y-2">

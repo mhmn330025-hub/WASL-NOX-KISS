@@ -4212,7 +4212,7 @@ app.post('/api/v1/live/:id/unlock', async (req: Request, res: Response) => {
     return;
   }
 
-  const { pinCode, idempotencyKey, firebaseTicketPaid } = req.body ?? {};
+  const { pinCode } = req.body ?? {};
   if (room.lockType === 'pin') {
     const cleanPin = typeof pinCode === 'string' ? pinCode.trim() : '';
     if (!cleanPin || hashLivePin(room.id, cleanPin) !== room.pinHash) {

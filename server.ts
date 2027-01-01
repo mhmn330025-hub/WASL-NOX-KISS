@@ -5512,7 +5512,8 @@ wss.on('connection', (ws) => {
     if (type === 'chat:call_accept' && meta.chatConvId && meta.uid) {
       const callId = String(msg.callId || '');
       const rec = chatCallLogs.find((c) => c.id === callId);
-      if (rec) rec.status = 'active';
+      if (!rec || rec.convId !== meta.chatConvId || rec.status !== 'ringing' || rec.callerUid === meta.uid) return;
+      rec.status = 'active';
       broadcastToChat(meta.chatConvId, {
         event: 'chat:call_accept',
         convId: meta.chatConvId,
@@ -5526,10 +5527,9 @@ wss.on('connection', (ws) => {
     if (type === 'chat:call_reject' && meta.chatConvId && meta.uid) {
       const callId = String(msg.callId || '');
       const rec = chatCallLogs.find((c) => c.id === callId);
-      if (rec) {
-        rec.status = 'rejected';
-        rec.endedAt = new Date().toISOString();
-      }
+      if (!rec || rec.convId !== meta.chatConvId || rec.status !== 'ringing' || rec.callerUid === meta.uid) return;
+      rec.status = 'rejected';
+      rec.endedAt = new Date().toISOString();
       broadcastToChat(meta.chatConvId, {
         event: 'chat:call_reject',
         convId: meta.chatConvId,
@@ -5543,10 +5543,9 @@ wss.on('connection', (ws) => {
     if (type === 'chat:call_end' && meta.chatConvId && meta.uid) {
       const callId = String(msg.callId || '');
       const rec = chatCallLogs.find((c) => c.id === callId);
-      if (rec) {
-        rec.status = 'ended';
-        rec.endedAt = new Date().toISOString();
-      }
+      if (!rec || rec.convId !== meta.chatConvId || rec.status === 'ended' || rec.status === 'rejected') return;
+      rec.status = 'ended';
+      rec.endedAt = new Date().toISOString();
       broadcastToChat(meta.chatConvId, {
         event: 'chat:call_end',
         convId: meta.chatConvId,

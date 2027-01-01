@@ -100,3 +100,21 @@ Do not weaken Firestore rules globally or change Supabase RLS policies as part o
 - Firestore remains authoritative for message history and message content.
 - Cross-instance realtime delivery works without relying on one process's memory.
 - Mobile performance is measured and documented before cutover.
+
+## Verified implementation details and open platform gate (2027-01-01)
+
+The following details were checked against the current `cleanup-demo-content` source and the AppDeploy SDK reference:
+
+- `server.ts` currently verifies Firebase ID tokens through Firebase Identity Toolkit `accounts:lookup` using the project's Firebase Web API key. It does not currently use Firebase Admin SDK for this identity check.
+- After identity lookup, chat membership is read from Firestore REST using the same Firebase ID token. The membership check is scoped to `conversations/{convId}/members/{uid}`, with the existing conversation creator/participant fallback. Do not replace this with an AppDeploy user ID.
+- The client still opens a raw `WebSocket` at `/ws`, sends `auth:identify` with the Firebase ID token, waits for `auth:ok`, and then sends `chat:subscribe`. The durable messages continue to use Firestore listeners; WebSocket message/edit/view-once handlers do not persist or broadcast client-supplied message content.
+- AppDeploy's documented backend realtime API exposes `ws.send(connection_id, payload)`. Its documented frontend API exposes `ws.connect()`, `conn.ready`, `conn.connectionId`, and event handlers. Subscriptions are created by a backend HTTP route; the SDK does not document a backend `ws.connect` or a server-side method to inspect the Firebase identity that owns a supplied `connection_id`.
+- AppDeploy's built-in `requireAuth()` verifies AppDeploy-issued tokens, not Firebase ID tokens. It must not be used as a replacement for Firebase identity in WASL NOX.
+
+### Mandatory connection-ownership gate
+
+Before writing or enabling the AppDeploy subscription route, establish a documented, testable way to bind a Firebase-authenticated WASL NOX UID to the exact AppDeploy realtime `connection_id` that belongs to that client. Do not assume that an arbitrary client-supplied connection ID is authentic or unguessable, and do not persist or send private chat events until this binding is established. If AppDeploy has no supported ownership-binding mechanism, stop the realtime cutover and request a platform-supported solution rather than weakening authorization or adding AppDeploy login to WASL NOX.
+
+### Current state
+
+This remains an architecture-only migration plan. No AppDeploy app exists in the connected account at the time of this check, and no backend adapter or production deployment has been created. The existing Express/WebSocket transport remains in place.

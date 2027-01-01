@@ -4278,12 +4278,13 @@ interface WsClientMeta {
   chatConvId: string | null;
   authToken: string | null;
   authMode: 'firebase' | 'local' | null;
+  authPending: boolean;
   chatMembershipVerifiedAt: number;
 }
 
 async function verifyWsChatMembership(meta: WsClientMeta, convId: string): Promise<boolean> {
   if (!meta.uid || meta.authMode !== 'firebase' || !meta.authToken) return false;
-  if (!/^[a-zA-Z0-9_\\-]{1,128}$/.test(convId)) return false;
+  if (!/^[a-zA-Z0-9_-]{1,128}$/.test(convId)) return false;
   if (meta.chatConvId === convId && Date.now() - meta.chatMembershipVerifiedAt < 10_000) return true;
 
   const cfg = getFirebaseAppletConfig();
@@ -4507,6 +4508,7 @@ wss.on('connection', (ws) => {
     chatConvId: null,
     authToken: null,
     authMode: null,
+    authPending: false,
     chatMembershipVerifiedAt: 0,
   };
   wsClients.add(meta);
@@ -4521,8 +4523,8 @@ wss.on('connection', (ws) => {
 
     const type = String(msg.type || '');
     if (type === 'auth:identify') {
-      if (meta.uid) {
-        ws.send(JSON.stringify({ event: 'auth:error', error: 'الاتصال موثق بالفعل.' }));
+      if (meta.uid || meta.authPending) {
+        ws.send(JSON.stringify({ event: 'auth:error', error: 'الاتصال موثق بالفعل أو جارٍ توثيقه.' }));
         return;
       }
       const idToken = typeof msg.idToken === 'string' ? msg.idToken.trim() : '';
@@ -4531,10 +4533,12 @@ wss.on('connection', (ws) => {
         return;
       }
 
+      meta.authPending = true;
       const verified = await verifyAnyUserRequest({
         headers: { authorization: `Bearer ${idToken}` },
       } as Request);
       if (!verified.ok || !verified.uid) {
+        meta.authPending = false;
         ws.send(JSON.stringify({ event: 'auth:error', error: 'انتهت صلاحية جلسة الدخول أو أنها غير صالحة.' }));
         ws.close(1008, 'Authentication failed');
         return;
@@ -4548,6 +4552,7 @@ wss.on('connection', (ws) => {
       meta.level = localAccount?.level || 1;
       meta.authToken = idToken;
       meta.authMode = localSession ? 'local' : 'firebase';
+      meta.authPending = false;
 
       ws.send(JSON.stringify({ event: 'auth:ok', uid: meta.uid }));
       return;
@@ -4563,7 +4568,7 @@ wss.on('connection', (ws) => {
       return;
     }
 
-    const eventId = typeof msg.eventId === 'string' ? msg.eventId : '';
+    const eventId = typeof msg.eventId === 'string' ? `${meta.uid}:${msg.eventId.slice(0, 128)}` : '';
     if (eventId) {
       if (processedWsEvents.has(eventId)) return;
       processedWsEvents.add(eventId);
@@ -5461,12 +5466,9 @@ wss.on('connection', (ws) => {
       return;
     }
 
-    if (type === 'chat:message' && meta.chatConvId && meta.uid) {
-      broadcastToChat(meta.chatConvId, {
-        event: 'chat:message',
-        convId: meta.chatConvId,
-        message: msg.message,
-      });
+    if (type === 'chat:message') {
+      // Durable messages are written to Firestore and delivered by Firestore listeners.
+      // Never broadcast a client-supplied message object as an authoritative chat message.
       return;
     }
 

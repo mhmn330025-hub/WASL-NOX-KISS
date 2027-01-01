@@ -29,7 +29,6 @@ import {
 import {
   createStoreProduct,
   deleteStoreProduct,
-  ensureStoreFlagshipSeeded,
   fetchMyStoreOrders,
   fetchStoreMerchants,
   fetchStoreProducts,
@@ -150,9 +149,6 @@ export function StoreModule({
   const loadStoreData = useCallback(async () => {
     setLoading(true);
     try {
-      if (session.isAdmin && session.authMode === 'firebase') {
-        await ensureStoreFlagshipSeeded(session);
-      }
       const [prods, merchs, ords] = await Promise.all([
         fetchStoreProducts(session, false),
         fetchStoreMerchants(session),

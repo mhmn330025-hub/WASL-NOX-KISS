@@ -5472,38 +5472,14 @@ wss.on('connection', (ws) => {
       return;
     }
 
-    if (type === 'chat:message_edit' && meta.chatConvId && meta.uid) {
-      const messageId = String(msg.messageId || '').slice(0, 128);
-      const content = String(msg.content || '').trim().slice(0, 2000);
-      const editedAt = String(msg.editedAt || new Date().toISOString());
-      if (messageId && content) {
-        broadcastToChat(meta.chatConvId, {
-          event: 'chat:message_edited',
-          convId: meta.chatConvId,
-          messageId,
-          senderUid: meta.uid,
-          content,
-          editedAt,
-        });
-      }
+    if (type === 'chat:message_edit') {
+      // Firestore is authoritative for message edits and view-once state.
       return;
     }
-
-    if (type === 'chat:message_view_once' && meta.chatConvId && meta.uid) {
-      const messageId = String(msg.messageId || '').slice(0, 128);
-      const viewedOnceAt = String(msg.viewedOnceAt || new Date().toISOString());
-      if (messageId) {
-        broadcastToChat(meta.chatConvId, {
-          event: 'chat:message_viewed',
-          convId: meta.chatConvId,
-          messageId,
-          viewedOnceBy: meta.uid,
-          viewedOnceAt,
-        });
-      }
+    if (type === 'chat:message_view_once') {
+      // Firestore is authoritative for message edits and view-once state.
       return;
     }
-
     if (type === 'chat:call_invite' && meta.chatConvId && meta.uid) {
       const callType = msg.callType === 'video' || msg.callType === 'group' ? msg.callType : 'audio';
       const channelName = `chat_${meta.chatConvId.replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 32)}_${Date.now().toString(36)}`;

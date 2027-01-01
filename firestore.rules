@@ -1040,14 +1040,8 @@ service cloud.firestore {
     match /wallets/{userId} {
       allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isValidId(userId) && isOwner(userId) && isValidWallet(incoming())
-        && incoming().uid == request.auth.uid
-        && incoming().balanceNxc == 100
-        && incoming().totalEarnedNxc == 100
-        && incoming().totalSpentNxc == 0
-        && (!('earningsDiamonds' in incoming()) || incoming().earningsDiamonds == 0)
-        && (!('withdrawnNxc' in incoming()) || incoming().withdrawnNxc == 0)
-        && incoming().updatedAt == request.time;
+      // Wallets must be provisioned by a trusted server-side process only.
+      allow create: if false;
       allow update: if isValidId(userId) && isVerifiedUser() && isValidWallet(incoming())
         && incoming().uid == existing().uid
         && incoming().updatedAt == request.time

@@ -29,7 +29,6 @@ import {
 import {
   createStoreProduct,
   deleteStoreProduct,
-  ensureStoreFlagshipSeeded,
   fetchMyStoreOrders,
   fetchStoreMerchants,
   fetchStoreProducts,
@@ -150,9 +149,6 @@ export function StoreModule({
   const loadStoreData = useCallback(async () => {
     setLoading(true);
     try {
-      if (session.isAdmin && session.authMode === 'firebase') {
-        await ensureStoreFlagshipSeeded(session);
-      }
       const [prods, merchs, ords] = await Promise.all([
         fetchStoreProducts(session, false),
         fetchStoreMerchants(session),
@@ -360,11 +356,11 @@ export function StoreModule({
     [orders, session.uid],
   );
   const myOrdersAsMerchant = useMemo(
-    () => orders.filter((o) => o.merchantUid === session.uid || (session.isAdmin && o.merchantUid === 'nox_official_store')),
+    () => orders.filter((o) => o.merchantUid === session.uid),
     [orders, session.uid, session.isAdmin],
   );
   const myProductsAsMerchant = useMemo(
-    () => products.filter((p) => p.merchantUid === session.uid || (session.isAdmin && p.merchantUid === 'nox_official_store')),
+    () => products.filter((p) => p.merchantUid === session.uid),
     [products, session.uid, session.isAdmin],
   );
 
@@ -470,37 +466,6 @@ export function StoreModule({
       {/* TAB 1: AMAZON-STYLE MARKETPLACE */}
       {storeTab === 'shop' && (
         <div className="space-y-6">
-          {/* Editorial Storefront Hero */}
-          <section className="relative overflow-hidden rounded-3xl border border-[var(--nox-border)] bg-gradient-to-br from-slate-950 via-slate-900 to-[#4a1740] text-white min-h-[210px] sm:min-h-[250px] flex items-end">
-            <div className="relative z-10 w-full p-5 sm:p-7 flex flex-col md:flex-row md:items-end justify-between gap-4">
-              <div className="space-y-2 max-w-xl">
-                <div className="inline-flex items-center gap-1.5 text-[11px] font-bold text-amber-300">
-                  <Coins className="w-3.5 h-3.5" />
-                  <span>العملة الرسمية للشراء والبيع: عملة نوكس (NXC)</span>
-                </div>
-                <h2 className="text-xl sm:text-3xl font-black leading-tight">
-                  متجر نوكس العالمي · منتجات حصرية وتجار معتمدون
-                </h2>
-                <p className="text-xs sm:text-sm text-slate-200">
-                  اشترِ إلكترونياتك، أزياءك، وعطورك المفضلة بأمان تام باستخدام رصيد NXC مع تتبع مباشر لكل طلب.
-                </p>
-              </div>
-              <div className="bg-black/60 backdrop-blur-md border border-white/15 rounded-2xl p-3.5 shrink-0 space-y-1 min-w-[200px]">
-                <div className="text-[11px] text-slate-300">رصيدك المتاح للشراء</div>
-                <div className="text-xl font-black font-mono-num text-amber-300">
-                  {walletBalanceNxc.toLocaleString()} NXC
-                </div>
-                <button
-                  type="button"
-                  onClick={onNavigateWallet}
-                  className="text-[11px] font-bold text-pink-300 hover:underline cursor-pointer"
-                >
-                  شحن رصيد NXC من المحفظة ←
-                </button>
-              </div>
-            </div>
-          </section>
-
           {/* Search, Category Filter & Sort Toolbar */}
           <section className="bg-[var(--nox-surface)] border border-[var(--nox-border)] rounded-3xl p-4 space-y-3 shadow-sm">
             <div className="grid grid-cols-1 md:grid-cols-12 gap-3">
@@ -580,8 +545,8 @@ export function StoreModule({
           ) : filteredProducts.length === 0 ? (
             <div className="bg-[var(--nox-surface)] border border-[var(--nox-border)] rounded-3xl p-10 text-center space-y-2">
               <ShoppingBag className="w-10 h-10 text-[var(--nox-muted)] mx-auto opacity-60" />
-              <div className="text-sm font-bold text-[var(--nox-text)]">لا توجد منتجات مطابقة للبحث</div>
-              <p className="text-xs text-[var(--nox-muted)]">جرّب تغيير الفئة أو كلمات البحث.</p>
+              <div className="text-sm font-bold text-[var(--nox-text)]">لا توجد منتجات منشورة حالياً</div>
+              <p className="text-xs text-[var(--nox-muted)]">سيظهر هنا كل منتج حقيقي ينشره تاجر معتمد.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">

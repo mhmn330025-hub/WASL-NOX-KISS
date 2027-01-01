@@ -763,7 +763,7 @@ function ensureSeedKissRooms() {
     gameType: 'bottle_spin',
     visibility: 'public',
     hostUid: 'system-host',
-    hostName: 'نوكس أرينا',
+    hostName: 'غرفة NOX',
     moderators: new Set(),
     backgroundPreset: 'party_carnival',
     pinnedMessageId: null,
@@ -788,25 +788,8 @@ function ensureSeedKissRooms() {
     currentQuestionIndex: 0,
     lastSpinResult: null,
     players: new Map(),
-    roomChat: [
-      {
-        id: 'chat-seed-bottle',
-        uid: 'system-host',
-        senderName: 'إدارة NOX KISS ⚡',
-        senderLevel: 99,
-        isRoomHost: true,
-        msgType: 'system',
-        text: 'مرحباً بكم في غرفة دوران الزجاجة الرسمية! القبلة الافتراضية تتم بموافقة الطرفين فقط.',
-        createdAt: new Date().toISOString(),
-      },
-    ],
-    eventsLog: [
-      {
-        id: 'ev-bottle-init',
-        text: 'غرفة دوران الزجاجة جاهزة (18+) · الحد الأقصى 10 لاعبين · اختيار السيرفر للجنس المقابل.',
-        createdAt: new Date().toISOString(),
-      },
-    ],
+    roomChat: [],
+    eventsLog: [],
     createdAt: new Date().toISOString(),
   };
   const r1: KissRoom = {
@@ -815,7 +798,7 @@ function ensureSeedKissRooms() {
     gameType: 'bottle_spin',
     visibility: 'public',
     hostUid: 'system-host',
-    hostName: 'نوكس أرينا',
+    hostName: 'غرفة NOX',
     moderators: new Set(),
     backgroundPreset: 'candy_pop',
     pinnedMessageId: null,
@@ -841,9 +824,7 @@ function ensureSeedKissRooms() {
     lastSpinResult: null,
     players: new Map(),
     roomChat: [],
-    eventsLog: [
-      { id: 'ev-init-1', text: 'غرفة دوران الزجاجة جاهزة لاستقبال حتى 10 لاعبين متزامنين.', createdAt: new Date().toISOString() },
-    ],
+    eventsLog: [],
     createdAt: new Date().toISOString(),
   };
   const r2: KissRoom = {
@@ -852,7 +833,7 @@ function ensureSeedKissRooms() {
     gameType: 'bottle_spin',
     visibility: 'public',
     hostUid: 'system-host',
-    hostName: 'نوكس أرينا',
+    hostName: 'غرفة NOX',
     moderators: new Set(),
     backgroundPreset: 'sunset_fiesta',
     pinnedMessageId: null,
@@ -878,9 +859,7 @@ function ensureSeedKissRooms() {
     lastSpinResult: null,
     players: new Map(),
     roomChat: [],
-    eventsLog: [
-      { id: 'ev-init-2', text: 'أدر الزجاجة مع أصدقائك واستمتع بالموسيقى والهدايا.', createdAt: new Date().toISOString() },
-    ],
+    eventsLog: [],
     createdAt: new Date().toISOString(),
   };
   kissRooms.set(rBottle.id, rBottle);
@@ -3050,120 +3029,7 @@ const localStoreMerchants = new Map<string, LocalStoreMerchant>();
 const localStoreProducts = new Map<string, LocalStoreProduct>();
 const localStoreOrders = new Map<string, LocalStoreOrder>();
 
-function ensureSeedStoreCatalog() {
-  if (localStoreMerchants.size > 0 || localStoreProducts.size > 0) return;
-  const now = new Date().toISOString();
-  const flagshipUid = 'nox_official_store';
-  localStoreMerchants.set(flagshipUid, {
-    uid: flagshipUid,
-    storeName: 'متجر نوكس الرسمي · NOX Flagship',
-    ownerDisplayName: 'إدارة نوكس',
-    ownerUsername: 'nox_market',
-    category: 'electronics',
-    description: 'المتجر المعتمد لإلكترونيات الفئة الرائدة والإكسسوارات الحصرية بعملة نوكس.',
-    logoUrl: '/src/assets/images/nox_brand_emblem_1797295905683.jpg',
-    verified: true,
-    active: true,
-    addedByUid: 'system_admin',
-    salesCount: 42,
-    rating: 4.9,
-    createdAt: now,
-    updatedAt: now,
-  });
-
-  const seededProducts: LocalStoreProduct[] = [
-    {
-      id: 'prod_nox_headphones',
-      merchantUid: flagshipUid,
-      merchantStoreName: 'متجر نوكس الرسمي · NOX Flagship',
-      merchantVerified: true,
-      title: 'سماعة رأس لاسلكية برو بعزل ضوضاء ذهبية — NOX Studio ANC',
-      description: 'صوت محيطي فائق النقاء، بطارية تدوم 48 ساعة، لمسات معدنية ذهبية وتصميم مريح للأذن.',
-      category: 'electronics',
-      priceNxc: 450,
-      originalPriceNxc: 580,
-      stock: 25,
-      imageUrl: '/src/assets/images/store_headphones_pro_1797557141270.jpg',
-      shippingType: 'physical',
-      shippingDays: 2,
-      ratingAvg: 4.9,
-      reviewsCount: 38,
-      salesCount: 19,
-      active: true,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: 'prod_nox_smartwatch',
-      merchantUid: flagshipUid,
-      merchantStoreName: 'متجر نوكس الرسمي · NOX Flagship',
-      merchantVerified: true,
-      title: 'ساعة ذكية تيتانيوم المقاومة للماء مع زجاج ياقوتي — NOX Titan',
-      description: 'تتبع دقيق للنبض والرياضة، شاشة AMOLED ساطعة وإطار من التيتانيوم المصقول.',
-      category: 'electronics',
-      priceNxc: 680,
-      originalPriceNxc: 820,
-      stock: 18,
-      imageUrl: '/src/assets/images/store_smartwatch_titan_1797557140663.jpg',
-      shippingType: 'physical',
-      shippingDays: 2,
-      ratingAvg: 4.8,
-      reviewsCount: 24,
-      salesCount: 14,
-      active: true,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: 'prod_nox_fragrance',
-      merchantUid: flagshipUid,
-      merchantStoreName: 'متجر نوكس الرسمي · NOX Flagship',
-      merchantVerified: true,
-      title: 'عطر العنبر والعود الملكي الفاخر 100 مل — Lumin Amber',
-      description: 'تركيبة شرقية دافئة من العنبر المدخن والخشب النادر بثبات يدوم طوال اليوم.',
-      category: 'beauty',
-      priceNxc: 320,
-      originalPriceNxc: 400,
-      stock: 30,
-      imageUrl: '/src/assets/images/store_oud_fragrance_1797557141508.jpg',
-      shippingType: 'physical',
-      shippingDays: 3,
-      ratingAvg: 4.9,
-      reviewsCount: 52,
-      salesCount: 31,
-      active: true,
-      createdAt: now,
-      updatedAt: now,
-    },
-    {
-      id: 'prod_nox_sneaker',
-      merchantUid: flagshipUid,
-      merchantStoreName: 'متجر نوكس الرسمي · NOX Flagship',
-      merchantVerified: true,
-      title: 'حذاء رياضي جلد طبيعي إصدار محدود — NOX Urban Low',
-      description: 'تصميم عصري مريح من الجلد الطبيعي الفاخر مناسب للإطلالات اليومية الراقية.',
-      category: 'fashion',
-      priceNxc: 520,
-      originalPriceNxc: 650,
-      stock: 14,
-      imageUrl: '/src/assets/images/store_sneaker_edition_1797557139519.jpg',
-      shippingType: 'physical',
-      shippingDays: 3,
-      ratingAvg: 4.7,
-      reviewsCount: 19,
-      salesCount: 11,
-      active: true,
-      createdAt: now,
-      updatedAt: now,
-    },
-  ];
-  for (const p of seededProducts) {
-    localStoreProducts.set(p.id, p);
-  }
-}
-
 app.get('/api/v1/store/merchants', async (req: Request, res: Response) => {
-  ensureSeedStoreCatalog();
   const adminCheck = await verifyAdminRequest(req);
   const all = Array.from(localStoreMerchants.values());
   const merchants = adminCheck.ok ? all : all.filter((m) => m.active);
@@ -3171,7 +3037,6 @@ app.get('/api/v1/store/merchants', async (req: Request, res: Response) => {
 });
 
 app.post('/api/v1/store/merchants', async (req: Request, res: Response) => {
-  ensureSeedStoreCatalog();
   const adminCheck = await verifyAdminRequest(req);
   if (!adminCheck.ok || !adminCheck.uid) {
     res.status(403).json({ error: 'إضافة واعتماد التجار صلاحية حصرية لإدارة التطبيق فقط.' });
@@ -3210,7 +3075,6 @@ app.post('/api/v1/store/merchants', async (req: Request, res: Response) => {
 });
 
 app.patch('/api/v1/store/merchants/:merchantUid', async (req: Request, res: Response) => {
-  ensureSeedStoreCatalog();
   const adminCheck = await verifyAdminRequest(req);
   if (!adminCheck.ok) {
     res.status(403).json({ error: 'صلاحية الإدارة مطلوبة لتعديل حالة التاجر.' });
@@ -3231,7 +3095,6 @@ app.patch('/api/v1/store/merchants/:merchantUid', async (req: Request, res: Resp
 });
 
 app.delete('/api/v1/store/merchants/:merchantUid', async (req: Request, res: Response) => {
-  ensureSeedStoreCatalog();
   const adminCheck = await verifyAdminRequest(req);
   if (!adminCheck.ok) {
     res.status(403).json({ error: 'صلاحية الإدارة مطلوبة لحذف التاجر.' });
@@ -3247,7 +3110,6 @@ app.delete('/api/v1/store/merchants/:merchantUid', async (req: Request, res: Res
 });
 
 app.get('/api/v1/store/products', async (req: Request, res: Response) => {
-  ensureSeedStoreCatalog();
   const includeInactive = req.query.includeInactive === '1';
   const list = Array.from(localStoreProducts.values())
     .filter((p) => includeInactive || p.active)
@@ -3256,7 +3118,6 @@ app.get('/api/v1/store/products', async (req: Request, res: Response) => {
 });
 
 app.post('/api/v1/store/products', async (req: Request, res: Response) => {
-  ensureSeedStoreCatalog();
   const userCheck = await verifyAnyUserRequest(req);
   const adminCheck = await verifyAdminRequest(req);
   if (!userCheck.ok || !userCheck.uid) {
@@ -3278,7 +3139,7 @@ app.post('/api/v1/store/products', async (req: Request, res: Response) => {
   const priceNxc = Math.max(1, Math.round(Number(req.body?.priceNxc || 0)));
   const originalPriceNxc = req.body?.originalPriceNxc ? Math.round(Number(req.body.originalPriceNxc)) : undefined;
   const stock = Math.max(0, Math.min(100000, Math.round(Number(req.body?.stock ?? 10))));
-  const imageUrl = String(req.body?.imageUrl || '/src/assets/images/store_headphones_pro_1797557141270.jpg').trim().slice(0, 500);
+  const imageUrl = String(req.body?.imageUrl || '').trim().slice(0, 500);
   const category = (['electronics', 'fashion', 'home', 'beauty', 'gaming', 'digital'].includes(req.body?.category)
     ? req.body.category
     : 'electronics') as StoreCategoryServer;
@@ -3318,7 +3179,6 @@ app.post('/api/v1/store/products', async (req: Request, res: Response) => {
 });
 
 app.patch('/api/v1/store/products/:productId', async (req: Request, res: Response) => {
-  ensureSeedStoreCatalog();
   const userCheck = await verifyAnyUserRequest(req);
   const adminCheck = await verifyAdminRequest(req);
   if (!userCheck.ok || !userCheck.uid) {
@@ -3344,7 +3204,6 @@ app.patch('/api/v1/store/products/:productId', async (req: Request, res: Respons
 });
 
 app.delete('/api/v1/store/products/:productId', async (req: Request, res: Response) => {
-  ensureSeedStoreCatalog();
   const userCheck = await verifyAnyUserRequest(req);
   const adminCheck = await verifyAdminRequest(req);
   if (!userCheck.ok || !userCheck.uid) {
@@ -3365,7 +3224,6 @@ app.delete('/api/v1/store/products/:productId', async (req: Request, res: Respon
 });
 
 app.get('/api/v1/store/orders', async (req: Request, res: Response) => {
-  ensureSeedStoreCatalog();
   const userCheck = await verifyAnyUserRequest(req);
   const adminCheck = await verifyAdminRequest(req);
   if (!userCheck.ok || !userCheck.uid) {
@@ -3382,7 +3240,6 @@ app.get('/api/v1/store/orders', async (req: Request, res: Response) => {
 });
 
 app.post('/api/v1/store/orders', async (req: Request, res: Response) => {
-  ensureSeedStoreCatalog();
   const userCheck = await verifyAnyUserRequest(req);
   if (!userCheck.ok || !userCheck.uid) {
     res.status(401).json({ error: 'يجب تسجيل الدخول لإتمام الشراء بعملة نوكس.' });
@@ -3509,7 +3366,6 @@ app.post('/api/v1/store/orders', async (req: Request, res: Response) => {
 });
 
 app.patch('/api/v1/store/orders/:orderId', async (req: Request, res: Response) => {
-  ensureSeedStoreCatalog();
   const userCheck = await verifyAnyUserRequest(req);
   const adminCheck = await verifyAdminRequest(req);
   if (!userCheck.ok || !userCheck.uid) {
@@ -4162,7 +4018,7 @@ app.post('/api/v1/live/sessions', async (req: Request, res: Response) => {
     ticketPriceNxc,
     maxSeats,
   } = req.body ?? {};
-  const cleanTitle = typeof title === 'string' && title.trim() ? title.trim().slice(0, 160) : 'بث مباشر على NOX ⚡';
+  const cleanTitle = typeof title === 'string' && title.trim() ? title.trim().slice(0, 160) : 'بث مباشر';
   const roomId =
     typeof id === 'string' && /^[a-zA-Z0-9_\-]{3,128}$/.test(id.trim())
       ? id.trim()
@@ -4201,7 +4057,7 @@ app.post('/api/v1/live/sessions', async (req: Request, res: Response) => {
     coverUrl:
       typeof coverUrl === 'string' && coverUrl.trim()
         ? coverUrl.slice(0, 500)
-        : '/src/assets/images/nox_live_stage_1797295907832.jpg',
+        : '',
     lockType: isLocked ? validLock : 'open',
     isLocked,
     pinHash: isLocked && validLock === 'pin' ? hashLivePin(roomId, cleanPin) : undefined,
@@ -4225,7 +4081,7 @@ app.post('/api/v1/live/sessions', async (req: Request, res: Response) => {
           ? validLock === 'pin'
             ? 'بدأ البث في الوضع المقفل برمز سري 🔐'
             : `بدأ البث بنظام تذكرة الدخول (${cleanTicket} NXC) 🎟️`
-          : 'مرحباً بكم في البث المباشر على سوبر لايف NOX ⚡',
+          : 'بدأ البث المباشر',
         kind: 'system',
         createdAt: new Date().toISOString(),
       },

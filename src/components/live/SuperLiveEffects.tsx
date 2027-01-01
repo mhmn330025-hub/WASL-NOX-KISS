@@ -197,7 +197,7 @@ export const SuperGiftStageOverlay: FC<{
             <div className="mt-8 space-y-1.5">
               <div className="inline-flex items-center gap-1.5 text-[11px] font-extrabold text-[#FCAF45]">
                 <Sparkles className="w-3.5 h-3.5" />
-                <span>{showcaseBurst.tier === 'legendary' ? 'هدية أسطورية VIP' : 'تأثير سوبر لايف خاص'}</span>
+                <span>{showcaseBurst.tier === 'legendary' ? 'هدية أسطورية VIP' : 'تأثير البث المباشر'}</span>
                 <Sparkles className="w-3.5 h-3.5" />
               </div>
               <div className="text-lg font-black text-white">{showcaseBurst.giftName}</div>
@@ -376,7 +376,7 @@ export const SuperGiftDrawer: FC<SuperGiftDrawerProps> = ({
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <Gift className="w-4 h-4 text-[#FCAF45]" />
-              <span className="text-xs font-extrabold">هدايا سوبر لايف</span>
+              <span className="text-xs font-extrabold">هدايا البث المباشر</span>
             </div>
             <div className="flex items-center gap-2">
               <button
@@ -606,7 +606,7 @@ export const LiveLockGateOverlay: FC<{
             active: true,
             updatedAt: '',
           },
-          contextLabel: 'تذكرة دخول سوبر لايف',
+          contextLabel: 'تذكرة دخول البث المباشر',
           liveSessionId: liveSession.id,
         });
         firebaseTicketPaid = true;

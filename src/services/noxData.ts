@@ -409,64 +409,8 @@ export async function syncFirebaseUserToFirestore(
 }
 
 export async function ensureAdminDefaultsSeeded(isAdmin: boolean, adminUid: string): Promise<void> {
-  if (!isAdmin) return;
-  try {
-    const settingsRef = doc(db, 'system_settings', 'global');
-    const settingsSnap = await getDoc(settingsRef);
-    if (!settingsSnap.exists()) {
-      await setDoc(settingsRef, {
-        orangeCashNumber: '01200000000',
-        orangeCashInstructions:
-          'قم بتحويل قيمة الباقة إلى رقم Orange Cash الموضح، ثم أدخل رقم الهاتف المحوّل منه والرقم المرجعي للعملية لإتمام المراجعة.',
-        liveEnabled: true,
-        gamesMaxRooms: 100,
-        gamesMaxPlayersPerRoom: 10,
-        updatedBy: adminUid,
-        updatedAt: serverTimestamp(),
-      });
-    }
-    const giftsSnap = await getDocs(query(collection(db, 'gift_catalog'), limit(5)));
-    if (giftsSnap.empty) {
-      const defaults = [
-        { id: 'gift_bolt', name: 'شرارة البرق', iconKey: 'zap', priceNxc: 10, xpValue: 15, effectStyle: 'gold_spark', active: true },
-        { id: 'gift_crown', name: 'تاج نوكس', iconKey: 'crown', priceNxc: 50, xpValue: 75, effectStyle: 'royal_burst', active: true },
-        { id: 'gift_rocket', name: 'صاروخ البث', iconKey: 'rocket', priceNxc: 150, xpValue: 220, effectStyle: 'meteor_flare', active: true },
-        { id: 'gift_diamond', name: 'ماسة القمة', iconKey: 'gem', priceNxc: 500, xpValue: 750, effectStyle: 'prism_nova', active: true },
-      ];
-      for (const item of defaults) {
-        await setDoc(doc(db, 'gift_catalog', item.id), {
-          name: item.name,
-          iconKey: item.iconKey,
-          priceNxc: item.priceNxc,
-          xpValue: item.xpValue,
-          effectStyle: item.effectStyle,
-          active: item.active,
-          updatedAt: serverTimestamp(),
-        });
-      }
-    }
-
-    const pkgSnap = await getDocs(query(collection(db, 'nxc_packages'), limit(5)));
-    if (pkgSnap.empty) {
-      const pkgs = [
-        { id: 'pkg_starter', title: 'باقة البداية', amountNxc: 100, bonusNxc: 10, priceEgp: 50, active: true },
-        { id: 'pkg_pro', title: 'باقة المبدعين', amountNxc: 500, bonusNxc: 75, priceEgp: 220, active: true },
-        { id: 'pkg_vip', title: 'باقة القمة', amountNxc: 1500, bonusNxc: 300, priceEgp: 600, active: true },
-      ];
-      for (const p of pkgs) {
-        await setDoc(doc(db, 'nxc_packages', p.id), {
-          title: p.title,
-          amountNxc: p.amountNxc,
-          bonusNxc: p.bonusNxc,
-          priceEgp: p.priceEgp,
-          active: p.active,
-          updatedAt: serverTimestamp(),
-        });
-      }
-    }
-  } catch (err) {
-    console.warn('Admin default seeding skipped:', err);
-  }
+  void isAdmin;
+  void adminUid;
 }
 
 // ---------------------------------------------------------------------------
@@ -476,7 +420,7 @@ export async function fetchPublicUsers(maxCount = 40): Promise<NoxUserPublic[]> 
   try {
     const q = query(collection(db, 'users_public'), where('isBanned', '==', false), limit(maxCount));
     const snap = await getDocs(q);
-    return snap.docs.map((d) => {
+    return snap.docs.map((d): NoxUserPublic => {
       const data = d.data();
       return {
         ...(data as Omit<NoxUserPublic, 'createdAt' | 'updatedAt'>),
@@ -2370,11 +2314,7 @@ export async function fetchGiftCatalog(includeInactive = false): Promise<NoxGift
       : query(collection(db, 'gift_catalog'), where('active', '==', true), limit(50));
     const snap = await getDocs(q);
     if (snap.empty) {
-      return [
-        { id: 'gift_bolt', name: 'شرارة البرق', iconKey: 'zap', priceNxc: 10, xpValue: 15, effectStyle: 'gold_spark', active: true, updatedAt: new Date().toISOString() },
-        { id: 'gift_crown', name: 'تاج نوكس', iconKey: 'crown', priceNxc: 50, xpValue: 75, effectStyle: 'royal_burst', active: true, updatedAt: new Date().toISOString() },
-        { id: 'gift_rocket', name: 'صاروخ البث', iconKey: 'rocket', priceNxc: 150, xpValue: 220, effectStyle: 'meteor_flare', active: true, updatedAt: new Date().toISOString() },
-      ];
+      return [];
     }
     return snap.docs.map((d) => {
       const data = d.data();
@@ -2396,10 +2336,7 @@ export async function fetchNxcPackages(includeInactive = false): Promise<NoxPack
       : query(collection(db, 'nxc_packages'), where('active', '==', true), limit(30));
     const snap = await getDocs(q);
     if (snap.empty) {
-      return [
-        { id: 'pkg_starter', title: 'باقة البداية', amountNxc: 100, bonusNxc: 10, priceEgp: 50, active: true, updatedAt: new Date().toISOString() },
-        { id: 'pkg_pro', title: 'باقة المبدعين', amountNxc: 500, bonusNxc: 75, priceEgp: 220, active: true, updatedAt: new Date().toISOString() },
-      ];
+      return [];
     }
     return snap.docs.map((d) => {
       const data = d.data();
@@ -3698,156 +3635,10 @@ import type {
   NoxStoreProduct,
 } from '../types/nox';
 
-const DEFAULT_FLAGSHIP_MERCHANT: NoxStoreMerchant = {
-  uid: 'nox_official_store',
-  storeName: 'متجر نوكس الرسمي · NOX Flagship',
-  ownerDisplayName: 'إدارة نوكس',
-  ownerUsername: 'nox_market',
-  category: 'electronics',
-  description: 'المتجر المعتمد لإلكترونيات الفئة الرائدة والإكسسوارات الحصرية بعملة نوكس.',
-  logoUrl: NOX_ASSETS.emblem,
-  verified: true,
-  active: true,
-  addedByUid: 'system_admin',
-  salesCount: 42,
-  rating: 4.9,
-  createdAt: '2026-01-01T00:00:00.000Z',
-  updatedAt: '2026-01-01T00:00:00.000Z',
-};
-
-const DEFAULT_SEEDED_PRODUCTS: NoxStoreProduct[] = [
-  {
-    id: 'prod_nox_headphones',
-    merchantUid: 'nox_official_store',
-    merchantStoreName: 'متجر نوكس الرسمي · NOX Flagship',
-    merchantVerified: true,
-    title: 'سماعة رأس لاسلكية برو بعزل ضوضاء ذهبية — NOX Studio ANC',
-    description: 'صوت محيطي فائق النقاء، بطارية تدوم 48 ساعة، لمسات معدنية ذهبية وتصميم مريح للأذن.',
-    category: 'electronics',
-    priceNxc: 450,
-    originalPriceNxc: 580,
-    stock: 25,
-    imageUrl: '',
-    shippingType: 'physical',
-    shippingDays: 2,
-    ratingAvg: 4.9,
-    reviewsCount: 38,
-    salesCount: 19,
-    active: true,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'prod_nox_smartwatch',
-    merchantUid: 'nox_official_store',
-    merchantStoreName: 'متجر نوكس الرسمي · NOX Flagship',
-    merchantVerified: true,
-    title: 'ساعة ذكية تيتانيوم المقاومة للماء مع زجاج ياقوتي — NOX Titan',
-    description: 'تتبع دقيق للنبض والرياضة، شاشة AMOLED ساطعة وإطار من التيتانيوم المصقول.',
-    category: 'electronics',
-    priceNxc: 680,
-    originalPriceNxc: 820,
-    stock: 18,
-    imageUrl: '',
-    shippingType: 'physical',
-    shippingDays: 2,
-    ratingAvg: 4.8,
-    reviewsCount: 24,
-    salesCount: 14,
-    active: true,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'prod_nox_fragrance',
-    merchantUid: 'nox_official_store',
-    merchantStoreName: 'متجر نوكس الرسمي · NOX Flagship',
-    merchantVerified: true,
-    title: 'عطر العنبر والعود الملكي الفاخر 100 مل — Lumin Amber',
-    description: 'تركيبة شرقية دافئة من العنبر المدخن والخشب النادر بثبات يدوم طوال اليوم.',
-    category: 'beauty',
-    priceNxc: 320,
-    originalPriceNxc: 400,
-    stock: 30,
-    imageUrl: '',
-    shippingType: 'physical',
-    shippingDays: 3,
-    ratingAvg: 4.9,
-    reviewsCount: 52,
-    salesCount: 31,
-    active: true,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-  },
-  {
-    id: 'prod_nox_sneaker',
-    merchantUid: 'nox_official_store',
-    merchantStoreName: 'متجر نوكس الرسمي · NOX Flagship',
-    merchantVerified: true,
-    title: 'حذاء رياضي جلد طبيعي إصدار محدود — NOX Urban Low',
-    description: 'تصميم عصري مريح من الجلد الطبيعي الفاخر مناسب للإطلالات اليومية الراقية.',
-    category: 'fashion',
-    priceNxc: 520,
-    originalPriceNxc: 650,
-    stock: 14,
-    imageUrl: '',
-    shippingType: 'physical',
-    shippingDays: 3,
-    ratingAvg: 4.7,
-    reviewsCount: 19,
-    salesCount: 11,
-    active: true,
-    createdAt: '2026-01-01T00:00:00.000Z',
-    updatedAt: '2026-01-01T00:00:00.000Z',
-  },
-];
+const DEFAULT_SEEDED_PRODUCTS: NoxStoreProduct[] = [];
 
 export async function ensureStoreFlagshipSeeded(session: NoxSessionUser): Promise<void> {
-  if (session.authMode !== 'firebase' || !session.isAdmin) return;
-  try {
-    const existing = await getDocs(query(collection(db, 'store_products'), limit(1)));
-    if (!existing.empty) return;
-    await setDoc(doc(db, 'store_merchants', session.uid), {
-      uid: session.uid,
-      storeName: 'متجر نوكس الرسمي · NOX Flagship',
-      ownerDisplayName: session.profile.displayName,
-      ownerUsername: session.profile.username,
-      category: 'electronics',
-      description: 'المتجر الرسمي المعتمد لإدارة NOX – نوكس ⚡',
-      logoUrl: NOX_ASSETS.emblem,
-      verified: true,
-      active: true,
-      addedByUid: session.uid,
-      salesCount: 0,
-      rating: 5,
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    });
-    for (const item of DEFAULT_SEEDED_PRODUCTS) {
-      await setDoc(doc(db, 'store_products', item.id), {
-        merchantUid: session.uid,
-        merchantStoreName: 'متجر نوكس الرسمي · NOX Flagship',
-        merchantVerified: true,
-        title: item.title,
-        description: item.description,
-        category: item.category,
-        priceNxc: item.priceNxc,
-        originalPriceNxc: item.originalPriceNxc || 0,
-        stock: item.stock,
-        imageUrl: item.imageUrl,
-        shippingType: item.shippingType,
-        shippingDays: item.shippingDays,
-        ratingAvg: item.ratingAvg,
-        reviewsCount: item.reviewsCount,
-        salesCount: 0,
-        active: true,
-        createdAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
-      });
-    }
-  } catch {
-    // ignore if offline
-  }
+  void session;
 }
 
 export async function fetchStoreMerchants(session: NoxSessionUser): Promise<NoxStoreMerchant[]> {
@@ -3855,9 +3646,11 @@ export async function fetchStoreMerchants(session: NoxSessionUser): Promise<NoxS
     const headers: Record<string, string> = {};
     if (session.token) headers.Authorization = `Bearer ${session.token}`;
     const res = await fetch('/api/v1/store/merchants', { headers });
-    if (!res.ok) return [DEFAULT_FLAGSHIP_MERCHANT];
+    if (!res.ok) return [];
     const data = await res.json();
-    return Array.isArray(data.merchants) ? data.merchants : [DEFAULT_FLAGSHIP_MERCHANT];
+    return Array.isArray(data.merchants)
+      ? data.merchants.filter((merchant: NoxStoreMerchant) => merchant.uid !== 'nox_official_store')
+      : [];
   }
 
   try {
@@ -3883,9 +3676,9 @@ export async function fetchStoreMerchants(session: NoxSessionUser): Promise<NoxS
         createdAt: toIso(data.createdAt),
         updatedAt: toIso(data.updatedAt),
       };
-    });
+    }).filter((merchant) => merchant.uid !== 'nox_official_store');
   } catch {
-    return [DEFAULT_FLAGSHIP_MERCHANT];
+    return [];
   }
 }
 
@@ -4006,7 +3799,11 @@ export async function fetchStoreProducts(
     const res = await fetch(`/api/v1/store/products${includeInactive ? '?includeInactive=1' : ''}`);
     if (!res.ok) return DEFAULT_SEEDED_PRODUCTS;
     const data = await res.json();
-    return Array.isArray(data.products) && data.products.length > 0 ? data.products : DEFAULT_SEEDED_PRODUCTS;
+    if (!Array.isArray(data.products)) return [];
+    const demoIds = new Set(['prod_nox_headphones', 'prod_nox_smartwatch', 'prod_nox_fragrance', 'prod_nox_sneaker']);
+    return data.products.filter((product: NoxStoreProduct) =>
+      product.merchantUid !== 'nox_official_store' && !demoIds.has(product.id),
+    );
   }
   try {
     const q = session.isAdmin
@@ -4016,7 +3813,8 @@ export async function fetchStoreProducts(
     if (snap.empty) {
       return DEFAULT_SEEDED_PRODUCTS;
     }
-    return snap.docs.map((d) => {
+    const demoIds = new Set(['prod_nox_headphones', 'prod_nox_smartwatch', 'prod_nox_fragrance', 'prod_nox_sneaker']);
+    return snap.docs.map((d): NoxStoreProduct => {
       const data = d.data();
       return {
         id: d.id,
@@ -4039,7 +3837,9 @@ export async function fetchStoreProducts(
         createdAt: toIso(data.createdAt),
         updatedAt: toIso(data.updatedAt),
       };
-    });
+    }).filter((product) =>
+      product.merchantUid !== 'nox_official_store' && !demoIds.has(product.id),
+    );
   } catch {
     return DEFAULT_SEEDED_PRODUCTS;
   }

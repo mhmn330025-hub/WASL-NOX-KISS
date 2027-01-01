@@ -247,7 +247,7 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
   return (
     <div className="min-h-screen bg-[var(--nox-bg)] text-[var(--nox-text)] flex flex-col">
       {/* Top Bar */}
-      <header className="border-b border-[var(--nox-border)] bg-[var(--nox-bg)]/90 backdrop-blur-md px-6 lg:px-12 py-3.5 flex items-center justify-between gap-4 sticky top-0 z-30">
+      <header className="border-b border-[var(--nox-border)] bg-[var(--nox-bg)]/90 backdrop-blur-md px-4 sm:px-6 lg:px-12 py-3.5 flex items-center justify-between gap-4 sticky top-0 z-30">
         <div className="flex items-center gap-3 whitespace-nowrap shrink-0">
           <div className="ring-nox-gradient rounded-full">
             <img
@@ -262,7 +262,7 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
           </span>
         </div>
 
-        <div className="hidden md:flex items-center gap-5 text-sm text-[var(--nox-muted)]">
+        <div className="hidden lg:flex items-center gap-5 text-sm text-[var(--nox-muted)]">
           <span>الحالات والمنشورات</span>
           <span aria-hidden="true">·</span>
           <span>الفيديوهات والدردشة</span>
@@ -283,7 +283,7 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
             type="button"
             onClick={handleGoogleSignIn}
             disabled={loading}
-            className="px-4 py-2 rounded-full bg-nox-gradient text-white font-bold text-xs sm:text-sm shadow-sm hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer disabled:opacity-60"
+            className="hidden lg:inline-flex px-4 py-2 rounded-full bg-nox-gradient text-white font-bold text-xs sm:text-sm shadow-sm hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer disabled:opacity-60"
           >
             دخول موحد عبر Google
           </button>
@@ -304,22 +304,7 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
             أنشئ حسابك بالمعرف الخاص بك، واستمتع بالمنشورات والحالات اليومية والفيديوهات القصيرة والدردشة الصوتية والمرئية والغرف التفاعلية بخصوصية كاملة.
           </p>
 
-          <div className="rounded-3xl overflow-hidden border border-[var(--nox-border)] bg-gradient-to-br from-slate-950 via-slate-900 to-[#4a1740] min-h-[190px] flex items-end p-6 shadow-lg">
-            <div className="grid grid-cols-3 gap-4 w-full text-sm">
-              <div>
-                <div className="font-mono-num text-xl font-bold text-amber-400">NOX ID</div>
-                <div className="text-white/85 text-xs">معرّف باختيارك</div>
-              </div>
-              <div>
-                <div className="font-mono-num text-xl font-bold text-[#F56040]">100</div>
-                <div className="text-white/85 text-xs">غرفة تفاعلية</div>
-              </div>
-              <div>
-                <div className="font-mono-num text-xl font-bold text-white">0 PII</div>
-                <div className="text-white/85 text-xs">خصوصية تامة</div>
-              </div>
-            </div>
-          </div>        </section>
+        </section>
 
         {/* Auth Card */}
         <section className="lg:col-span-7">

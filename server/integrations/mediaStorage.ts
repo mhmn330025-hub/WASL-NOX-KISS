@@ -35,7 +35,11 @@ export function getMediaStorageConfig(
     provider,
     maxUploadMb: Math.max(1, Math.min(100, Number(env.MEDIA_UPLOAD_MAX_MB) || 25)),
     publicBaseUrl: (env.MEDIA_PUBLIC_BASE_URL || '/uploads').trim(),
-    bucketConfigured: provider === 'local_disk' || Boolean(bucketName && endpoint && accessKey && secretKey),
+    bucketConfigured:
+      provider === 'local_disk' ||
+      (provider === 'cloudflare_r2'
+        ? Boolean(bucketName && endpoint && accessKey)
+        : Boolean(bucketName && endpoint && accessKey && secretKey)),
     allowedMimeTypes: ALLOWED_MEDIA_MIME_TYPES,
   };
 }

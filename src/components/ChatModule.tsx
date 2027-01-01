@@ -117,17 +117,7 @@ function readLocalConvs(uid: string): NoxConversation[] {
   } catch {
     // ignore
   }
-  return [
-    {
-      id: 'nox-general-lobby',
-      type: 'group',
-      title: 'مجموعة نوكس الترحيبية ⚡',
-      createdBy: uid,
-      lastMessage: 'مرحباً بك في NOX CHAT — دردشة موحدة داخل التطبيق واللعبة',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString(),
-    },
-  ];
+  return [];
 }
 
 function writeLocalConvs(list: NoxConversation[]) {

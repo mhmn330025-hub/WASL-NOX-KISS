@@ -51,8 +51,6 @@ import {
 import {
   ADMIN_BOOTSTRAP_EMAIL,
   syncFirebaseUserToFirestore,
-  ensureAdminDefaultsSeeded,
-  ensureStoreFlagshipSeeded,
   fetchMyWallet,
   fetchMyTransactions,
   fetchGiftCatalog,
@@ -86,24 +84,6 @@ import { DailyMissionsWidget } from './components/DailyMissionsWidget';
 import { LanguageSelectorModal } from './components/LanguageSelectorModal';
 import { MemberProfileModal } from './components/MemberProfileModal';
 import { AvatarWithFrame, NoxLevelBadge, NoxVipBadge, NoxLevelVerificationBadge } from './components/kiss/noxVisuals';
-
-const DEFAULT_GIFTS: NoxGiftItem[] = [
-  { id: 'sl_rose', name: 'وردة نوكس', iconKey: 'rose', priceNxc: 1, xpValue: 5, active: true, updatedAt: '' },
-  { id: 'sl_heart', name: 'قلب ناري', iconKey: 'heart', priceNxc: 5, xpValue: 10, active: true, updatedAt: '' },
-  { id: 'gift_bolt', name: 'شرارة البرق', iconKey: 'zap', priceNxc: 10, xpValue: 15, active: true, updatedAt: '' },
-  { id: 'sl_kiss', name: 'قبلة لايف', iconKey: 'kiss', priceNxc: 25, xpValue: 40, active: true, updatedAt: '' },
-  { id: 'gift_crown', name: 'تاج نوكس', iconKey: 'crown', priceNxc: 50, xpValue: 75, active: true, updatedAt: '' },
-  { id: 'gift_rocket', name: 'صاروخ البث', iconKey: 'rocket', priceNxc: 150, xpValue: 220, active: true, updatedAt: '' },
-  { id: 'gift_diamond', name: 'ماسة القمة', iconKey: 'diamond', priceNxc: 500, xpValue: 750, active: true, updatedAt: '' },
-  { id: 'sl_car', name: 'سيارة سباق VIP', iconKey: 'car', priceNxc: 1000, xpValue: 1500, active: true, updatedAt: '' },
-  { id: 'sl_yacht', name: 'يخت السهرة', iconKey: 'yacht', priceNxc: 2500, xpValue: 3500, active: true, updatedAt: '' },
-  { id: 'sl_plane', name: 'طائرة خاصة', iconKey: 'plane', priceNxc: 5000, xpValue: 7500, active: true, updatedAt: '' },
-];
-
-const DEFAULT_PACKAGES: NoxPackage[] = [
-  { id: 'pkg_starter', title: 'باقة البداية', amountNxc: 100, bonusNxc: 10, priceEgp: 50, active: true, updatedAt: '' },
-  { id: 'pkg_pro', title: 'باقة المبدعين', amountNxc: 500, bonusNxc: 75, priceEgp: 220, active: true, updatedAt: '' },
-];
 
 const DEFAULT_SETTINGS: NoxSystemSettings = {
   id: 'global',
@@ -219,8 +199,8 @@ function NoxShell() {
   );
   const [wallet, setWallet] = useState<NoxWallet | null>(null);
   const [transactions, setTransactions] = useState<NoxWalletTx[]>([]);
-  const [gifts, setGifts] = useState<NoxGiftItem[]>(DEFAULT_GIFTS);
-  const [packages, setPackages] = useState<NoxPackage[]>(DEFAULT_PACKAGES);
+  const [gifts, setGifts] = useState<NoxGiftItem[]>([]);
+  const [packages, setPackages] = useState<NoxPackage[]>([]);
   const [systemSettings, setSystemSettings] = useState<NoxSystemSettings>(DEFAULT_SETTINGS);
   const [usersDirectory, setUsersDirectory] = useState<NoxUserPublic[]>([]);
   const [notifications, setNotifications] = useState<NoxNotification[]>([]);
@@ -524,9 +504,6 @@ function NoxShell() {
       try {
         const synced = await syncFirebaseUserToFirestore(fbUser);
         setCloudOffline(Boolean(synced.offlineFallback));
-        if (!synced.offlineFallback) {
-          await ensureAdminDefaultsSeeded(synced.isAdmin, fbUser.uid);
-        }
         const priv = synced.privateSettings;
         const nextSession: NoxSessionUser = {
           authMode: 'firebase',
@@ -544,9 +521,6 @@ function NoxShell() {
           profile: synced.profile,
         };
         setSession(nextSession);
-        if (synced.isAdmin && !synced.offlineFallback) {
-          void ensureStoreFlagshipSeeded(nextSession);
-        }
         if (synced.needsOnboarding) {
           setObDisplayName(synced.profile.displayName || '');
           setObUsername(synced.profile.username || '');
@@ -950,7 +924,7 @@ function NoxShell() {
   return (
     <div className="min-h-screen bg-[var(--nox-bg)] text-[var(--nox-text)] flex flex-col pb-20 lg:pb-0">
       {/* Top Navigation Bar */}
-      <header className="sticky top-0 z-40 h-14 bg-[var(--nox-bg)]/90 backdrop-blur-md border-b border-[var(--nox-border)] px-4 lg:px-8 flex items-center justify-between gap-3 lg:gap-5">
+      <header className="sticky top-0 z-40 h-14 min-w-0 bg-[var(--nox-bg)]/90 backdrop-blur-md border-b border-[var(--nox-border)] px-3 sm:px-4 lg:px-8 flex items-center justify-between gap-2 lg:gap-5">
         <button
           type="button"
           onClick={() => navigateModule('home')}
@@ -968,7 +942,7 @@ function NoxShell() {
         </button>
 
         {/* Tablet/Desktop Quick Module Switcher */}
-        <nav className="hidden md:flex items-center gap-3 lg:gap-5 overflow-x-auto no-scrollbar min-w-0">
+        <nav className="hidden md:flex flex-1 items-center gap-3 lg:gap-5 overflow-x-auto no-scrollbar min-w-0">
           {navItems.map((item) => {
             const active =
               activeModule === item.key || (item.key === 'videos' && activeModule === 'live');
@@ -989,7 +963,7 @@ function NoxShell() {
           })}
         </nav>
 
-        <div className="flex items-center gap-2 shrink-0">
+        <div className="flex flex-1 min-w-0 items-center gap-2 overflow-x-auto no-scrollbar [&>*]:shrink-0">
           {/* Unified Desktop Search */}
           <div className="relative hidden sm:block w-52 md:w-60 lg:w-72">
             <Search className="w-3.5 h-3.5 text-[var(--nox-muted)] absolute start-3.5 top-2.5" />

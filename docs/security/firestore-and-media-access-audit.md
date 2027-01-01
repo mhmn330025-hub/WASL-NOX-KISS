@@ -84,3 +84,24 @@ The current new-profile client flow writes `users_public`, `users_private`, `wal
 8. Every changed collection has both positive and negative tests; a passing signup test alone is insufficient.
 
 No rules, app code, user records, wallet balances, or deployed Firebase settings were changed by this supplemental review.
+
+
+## Follow-up finding: client-controlled wallet bootstrap remains a release blocker
+
+A focused review of the current rules and client bootstrap code found that:
+
+- `wallets/{uid}` currently permits a verified owner to create a wallet when the client supplies exactly `balanceNxc: 100` and `totalEarnedNxc: 100`.
+- `syncFirebaseUserToFirestore()` performs that wallet creation from the browser and also writes a `welcome_bonus` transaction directly from the browser.
+- This is not a trusted or idempotent financial grant mechanism. A client-side rule that accepts a fixed initial balance still makes the client the authority that creates monetary state.
+- The registration flow in `AuthGate.tsx` still calls the local `/api/v1/auth/register` endpoint; the Firebase email/password helpers are not wired into this form. The current local API account store is in-memory, so it is not a durable Firebase identity bridge.
+
+### Required order before enabling Firebase email/password registration
+
+1. Introduce a trusted server-side Firebase ID-token verification boundary. Do not trust a client-supplied UID.
+2. Move profile bootstrap and NOX ID reservation behind validated, narrowly scoped operations. Enforce uniqueness atomically.
+3. Create wallets and ledger entries only from a trusted server-side authority with idempotency. Never accept a client-provided starting balance or client-created welcome credit.
+4. Decide the durable profile store and ensure Firebase UID mapping is consistent; do not mix the local in-memory account maps with Firebase Auth.
+5. Keep unverified email accounts restricted. Do not globally weaken `isVerifiedUser()` or `isOwner()`; test every onboarding exception in the emulator.
+6. Only after the above is implemented and tested should `AuthGate.tsx` switch registration/login from the local API to Firebase Auth.
+
+No production rules were deployed or modified as part of this follow-up audit.

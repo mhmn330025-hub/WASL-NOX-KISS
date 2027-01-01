@@ -31,6 +31,10 @@ service cloud.firestore {
       return isSignedIn() && request.auth.token.email_verified == true;
     }
 
+    function isSelf(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
     function isOwner(userId) {
       return isVerifiedUser() && request.auth.uid == userId;
     }
@@ -559,9 +563,9 @@ service cloud.firestore {
 
     // Users Public (no PII; gender omitted unless showGender == true)
     match /users_public/{userId} {
-      allow get: if isValidId(userId) && isVerifiedUser();
+      allow get: if isValidId(userId) && (isSelf(userId) || isVerifiedUser());
       allow list: if isVerifiedUser() && (resource.data.isBanned == false || isAdmin());
-      allow create: if isValidId(userId) && isOwner(userId) && isValidUserPublic(incoming())
+      allow create: if isValidId(userId) && isSelf(userId) && isValidUserPublic(incoming())
         && incoming().uid == request.auth.uid
         && incoming().verified == false
         && incoming().isBanned == false
@@ -579,8 +583,8 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           isAdmin() ||
-          (isOwner(userId)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['noxId', 'username', 'displayName', 'bio', 'avatarUrl', 'coverUrl', 'showGender', 'gender', 'isAdult', 'followingCount', 'friendsCount', 'activeFrame', 'updatedAt'])
+          (isSelf(userId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['noxId', 'username', 'displayName', 'bio', 'avatarUrl', 'coverUrl', 'showGender', 'gender', 'isAdult', 'activeFrame', 'updatedAt'])
             && incoming().verified == existing().verified
             && incoming().isBanned == existing().isBanned
             && (!('activeFrame' in incoming()) || incoming().activeFrame == existing().get('activeFrame', 'royal_gold') || canEquipFrame(incoming().activeFrame, existing()))) ||
@@ -610,12 +614,12 @@ service cloud.firestore {
 
     // Users Private (PII, Age, Gender & Privacy Controls Isolated)
     match /users_private/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow get: if isValidId(userId) && (isSelf(userId) || isAdmin());
       allow list: if isAdmin();
-      allow create: if isValidId(userId) && isOwner(userId) && isValidUserPrivate(incoming())
+      allow create: if isValidId(userId) && isSelf(userId) && isValidUserPrivate(incoming())
         && incoming().uid == request.auth.uid
         && incoming().updatedAt == request.time;
-      allow update: if isValidId(userId) && (isOwner(userId) || isAdmin()) && isValidUserPrivate(incoming())
+      allow update: if isValidId(userId) && (isSelf(userId) || isAdmin()) && isValidUserPrivate(incoming())
         && incoming().uid == existing().uid
         && incoming().updatedAt == request.time;
       allow delete: if false;
@@ -623,15 +627,15 @@ service cloud.firestore {
 
     // Unique NOX ID Claims (no list scraping allowed)
     match /nox_ids/{noxId} {
-      allow get: if isValidId(noxId) && isVerifiedUser();
+      allow get: if isValidId(noxId) && isSignedIn();
       allow list: if false;
-      allow create: if isValidId(noxId) && isVerifiedUser() && isValidNoxIdClaim(incoming())
+      allow create: if isValidId(noxId) && isSignedIn() && isValidNoxIdClaim(incoming())
         && incoming().uid == request.auth.uid
         && incoming().noxId == noxId
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time;
       allow update: if false;
-      allow delete: if isValidId(noxId) && isVerifiedUser() && (existing().uid == request.auth.uid || isAdmin());
+      allow delete: if isValidId(noxId) && isSignedIn() && (existing().uid == request.auth.uid || isAdmin());
     }
 
     // Privacy-Preserving Hashed Phone Search Index (Zero PII stored; no list scraping)

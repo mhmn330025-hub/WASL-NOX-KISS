@@ -2051,53 +2051,7 @@ interface ServerStoryEntry {
   expiresAt: string;
 }
 
-const serverStories: ServerStoryEntry[] = [
-  {
-    id: 'story_nox_welcome',
-    authorUid: 'nox_official',
-    authorUsername: 'nox_official',
-    authorName: 'منصة نوكس ⚡',
-    authorAvatar: '/src/assets/images/nox_brand_emblem_1797295905683.jpg',
-    authorVerified: true,
-    kind: 'text',
-    text: 'أهلاً بك في تجربة NOX ⚡ الجديدة — الحالات اليومية، التغريدات، الفيديوهات، ومكالمات واتساب في مكان واحد!',
-    bgStyle: 'x_blue',
-    visibility: 'public',
-    viewsCount: 248,
-    createdAt: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
-    expiresAt: new Date(Date.now() + 22 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: 'story_nox_city',
-    authorUid: 'nox_creator',
-    authorUsername: 'sara_nox',
-    authorName: 'سارة نوكس',
-    authorAvatar: '/src/assets/images/nox_brand_emblem_1797295905683.jpg',
-    authorVerified: true,
-    kind: 'image',
-    text: 'أجواء التصوير الليلي الحصرية عبر NOX VIDEOS ⚡',
-    mediaUrl: '/src/assets/images/nox_reel_city_1797295907166.jpg',
-    visibility: 'public',
-    viewsCount: 164,
-    createdAt: new Date(Date.now() - 4 * 3600 * 1000).toISOString(),
-    expiresAt: new Date(Date.now() + 20 * 3600 * 1000).toISOString(),
-  },
-  {
-    id: 'story_nox_live',
-    authorUid: 'nox_stage',
-    authorUsername: 'live_host',
-    authorName: 'أحمد للبث المباشر',
-    authorAvatar: '/src/assets/images/nox_brand_emblem_1797295905683.jpg',
-    authorVerified: false,
-    kind: 'image',
-    text: 'غرفة البث الصوتي والمرئي مفتوحة الآن — انضموا إلينا في NOX LIVE 🎙️',
-    mediaUrl: '/src/assets/images/nox_live_stage_1797295907832.jpg',
-    visibility: 'public',
-    viewsCount: 93,
-    createdAt: new Date(Date.now() - 6 * 3600 * 1000).toISOString(),
-    expiresAt: new Date(Date.now() + 18 * 3600 * 1000).toISOString(),
-  },
-];
+const serverStories: ServerStoryEntry[] = []; // يبدأ التطبيق بدون حالات أو حسابات تجريبية؛ الحالات الجديدة ينشرها المستخدمون الحقيقيون.
 
 app.get('/api/v1/stories', (_req: Request, res: Response) => {
   const now = Date.now();

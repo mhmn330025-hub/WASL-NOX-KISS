@@ -6,6 +6,7 @@ import {
   signInWithEmailAndPassword,
   signInWithPopup,
   signOut,
+  updateProfile,
 } from 'firebase/auth';
 import {
   initializeFirestore,
@@ -39,8 +40,11 @@ export const googleProvider = new GoogleAuthProvider();
 
 // Email/password auth deliberately does not send an email-verification message.
 // Access to Firestore resources remains governed by the existing security rules.
-export const registerWithEmailPassword = (email: string, password: string) =>
-  createUserWithEmailAndPassword(auth, email.trim(), password);
+export const registerWithEmailPassword = async (email: string, password: string, displayName?: string) => {
+  const credential = await createUserWithEmailAndPassword(auth, email.trim(), password);
+  if (displayName?.trim()) await updateProfile(credential.user, { displayName: displayName.trim() });
+  return credential;
+};
 export const signInWithEmailPassword = (email: string, password: string) =>
   signInWithEmailAndPassword(auth, email.trim(), password);
 export const signInWithGoogle = () => signInWithPopup(auth, googleProvider);

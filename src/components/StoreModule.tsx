@@ -356,11 +356,11 @@ export function StoreModule({
     [orders, session.uid],
   );
   const myOrdersAsMerchant = useMemo(
-    () => orders.filter((o) => o.merchantUid === session.uid),
+    () => orders.filter((o) => o.merchantUid === session.uid || (session.isAdmin && o.merchantUid === 'nox_official_store')),
     [orders, session.uid, session.isAdmin],
   );
   const myProductsAsMerchant = useMemo(
-    () => products.filter((p) => p.merchantUid === session.uid),
+    () => products.filter((p) => p.merchantUid === session.uid || (session.isAdmin && p.merchantUid === 'nox_official_store')),
     [products, session.uid, session.isAdmin],
   );
 
@@ -545,8 +545,8 @@ export function StoreModule({
           ) : filteredProducts.length === 0 ? (
             <div className="bg-[var(--nox-surface)] border border-[var(--nox-border)] rounded-3xl p-10 text-center space-y-2">
               <ShoppingBag className="w-10 h-10 text-[var(--nox-muted)] mx-auto opacity-60" />
-              <div className="text-sm font-bold text-[var(--nox-text)]">لا توجد منتجات منشورة حالياً</div>
-              <p className="text-xs text-[var(--nox-muted)]">سيظهر هنا كل منتج حقيقي ينشره تاجر معتمد.</p>
+              <div className="text-sm font-bold text-[var(--nox-text)]">لا توجد منتجات مطابقة للبحث</div>
+              <p className="text-xs text-[var(--nox-muted)]">جرّب تغيير الفئة أو كلمات البحث.</p>
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">

@@ -247,7 +247,7 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
   return (
     <div className="min-h-screen bg-[var(--nox-bg)] text-[var(--nox-text)] flex flex-col">
       {/* Top Bar */}
-      <header className="border-b border-[var(--nox-border)] bg-[var(--nox-bg)]/90 backdrop-blur-md px-4 sm:px-6 lg:px-12 py-3.5 flex items-center justify-between gap-4 sticky top-0 z-30">
+      <header className="border-b border-[var(--nox-border)] bg-[var(--nox-bg)]/90 backdrop-blur-md px-6 lg:px-12 py-3.5 flex items-center justify-between gap-4 sticky top-0 z-30">
         <div className="flex items-center gap-3 whitespace-nowrap shrink-0">
           <div className="ring-nox-gradient rounded-full">
             <img
@@ -262,14 +262,6 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
           </span>
         </div>
 
-        <div className="hidden lg:flex items-center gap-5 text-sm text-[var(--nox-muted)]">
-          <span>الحالات والمنشورات</span>
-          <span aria-hidden="true">·</span>
-          <span>الفيديوهات والدردشة</span>
-          <span aria-hidden="true">·</span>
-          <span>الغرف والمحفظة</span>
-        </div>
-
         <div className="flex items-center gap-2.5 shrink-0">
           <button
             type="button"
@@ -279,35 +271,13 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
           >
             {theme === 'dark' ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
           </button>
-          <button
-            type="button"
-            onClick={handleGoogleSignIn}
-            disabled={loading}
-            className="hidden lg:inline-flex px-4 py-2 rounded-full bg-nox-gradient text-white font-bold text-xs sm:text-sm shadow-sm hover:opacity-95 transition-opacity whitespace-nowrap cursor-pointer disabled:opacity-60"
-          >
-            دخول موحد عبر Google
-          </button>
         </div>
       </header>
 
-      {/* Main Split Viewport */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-12 py-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-        {/* Editorial Showcase */}
-        <section className="lg:col-span-5 space-y-6 lg:sticky lg:top-24">
-          <p className="text-sm font-bold text-nox-gradient">
-            هوية موحدة · محفظة NXC واحدة · تجربة Instagram و WhatsApp و SUGO و X
-          </p>
-          <h1 className="text-3xl lg:text-5xl font-bold leading-tight text-[var(--nox-text)] text-balance">
-            اختر معرف NOX ID الخاص بك وتواصل بلا حدود.
-          </h1>
-          <p className="text-sm sm:text-base text-[var(--nox-muted)] leading-relaxed">
-            أنشئ حسابك بالمعرف الخاص بك، واستمتع بالمنشورات والحالات اليومية والفيديوهات القصيرة والدردشة الصوتية والمرئية والغرف التفاعلية بخصوصية كاملة.
-          </p>
-
-        </section>
-
+      {/* Authentication Only */}
+      <main className="flex-1 w-full max-w-2xl mx-auto px-4 sm:px-6 py-8 flex items-start justify-center">
         {/* Auth Card */}
-        <section className="lg:col-span-7">
+        <section className="w-full">
           <div className="bg-[var(--nox-surface)] border border-[var(--nox-border)] rounded-3xl p-5 sm:p-7 space-y-5 shadow-sm">
             {/* Cloud Sign In */}
             <div className="space-y-2">
@@ -320,9 +290,6 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
                 <Zap className="w-4 h-4" />
                 الدخول السحابي الموحد عبر Google (حفظ دائم)
               </button>
-              <p className="text-xs text-[var(--nox-muted)] text-center">
-                عند الدخول عبر Google ستقوم باختيار معرف NOX ID وتحديد تاريخ الميلاد والنوع لإكمال هويتك.
-              </p>
             </div>
 
             <div className="flex items-center gap-4">

@@ -79,7 +79,6 @@ const LIVE_CATEGORY_LABELS: Record<NoxLiveCategory, string> = {
   vip: 'سهرات VIP',
 };
 
-
 function formatCompactCount(n: number): string {
   if (n >= 1000000) return `${(n / 1000000).toFixed(1)}M`;
   if (n >= 1000) return `${(n / 1000).toFixed(1)}K`;
@@ -160,6 +159,15 @@ export function VideosModule({
 
   const loadUnlockedVideos = useCallback(async () => {
     const merged = new Set<string>();
+    try {
+      const raw = localStorage.getItem(`nox_showcase_unlocks_${session.uid}`);
+      if (raw) {
+        for (const id of JSON.parse(raw) as string[]) merged.add(id);
+      }
+    } catch {
+      // ignore localStorage read failure
+    }
+
     if (session.authMode === 'firebase') {
       try {
         const fsUnlocked = await fetchMyUnlockedVideoIds(session.uid);
@@ -189,8 +197,6 @@ export function VideosModule({
       const list = await fetchVideosFeed();
       if (list.length > 0) {
         setVideos(list);
-      } else {
-        setVideos([]);
       }
     } catch (err) {
       console.error(err);
@@ -372,7 +378,7 @@ export function VideosModule({
     setUnlockingId(vid.id);
     setBanner(null);
     try {
-      if (session.authMode === 'firebase') {
+      if (session.authMode === 'firebase' && !vid.id.startsWith('showcase_') && !vid.id.startsWith('vid_')) {
         await unlockPaidVideoAtomic({ buyer: session.profile, video: vid });
         onRefreshWallet();
       } else if (session.authMode === 'local_api' && session.token) {
@@ -394,6 +400,15 @@ export function VideosModule({
           throw new Error(data.error || 'تعذر فتح الفيديو المدفوع.');
         }
         onRefreshWallet();
+      } else {
+        // Showcase demo preview unlock for Firebase users
+        const next = new Set(unlockedVideoIds);
+        next.add(vid.id);
+        try {
+          localStorage.setItem(`nox_showcase_unlocks_${session.uid}`, JSON.stringify(Array.from(next)));
+        } catch {
+          // ignore
+        }
       }
 
       setUnlockedVideoIds((prev) => new Set(prev).add(vid.id));
@@ -423,7 +438,11 @@ export function VideosModule({
       setVideos((prev) =>
         prev.map((v) => (v.id === vid.id ? { ...v, likesCount: v.likesCount + 1 } : v)),
       );
-      if (session.authMode === 'firebase') {
+      if (
+        session.authMode === 'firebase' &&
+        !vid.id.startsWith('showcase_') &&
+        !vid.id.startsWith('vid_')
+      ) {
         await likeVideo(vid, session.profile);
       }
     }
@@ -453,7 +472,8 @@ export function VideosModule({
     setFollowedCreators((prev) => new Set(prev).add(vid.authorUid));
     if (
       session.authMode === 'firebase' &&
-      vid.authorUid !== session.uid
+      vid.authorUid !== session.uid &&
+      !vid.authorUid.startsWith('nox_')
     ) {
       try {
         await followUser(session.profile, vid.authorUid, session.token);
@@ -473,7 +493,11 @@ export function VideosModule({
     setCommentsOpen(nextOpen);
     if (!nextOpen) return;
 
-    if (session.authMode === 'firebase') {
+    if (
+      session.authMode === 'firebase' &&
+      !currentVideo.id.startsWith('showcase_') &&
+      !currentVideo.id.startsWith('vid_')
+    ) {
       setLoadingComments(true);
       try {
         const list = await fetchVideoComments(currentVideo.id);
@@ -511,7 +535,11 @@ export function VideosModule({
       ),
     );
 
-    if (session.authMode === 'firebase') {
+    if (
+      session.authMode === 'firebase' &&
+      !currentVideo.id.startsWith('showcase_') &&
+      !currentVideo.id.startsWith('vid_')
+    ) {
       try {
         await addVideoComment(currentVideo.id, session.profile, content);
       } catch (err) {
@@ -732,7 +760,7 @@ export function VideosModule({
                     className="w-full px-3.5 py-2.5 text-right hover:bg-white/10 flex items-center gap-2 cursor-pointer font-bold text-[#FE2C55]"
                   >
                     <Radio className="w-4 h-4" />
-                    <span>ابدأ بثًا مباشرًا</span>
+                    <span>ابدأ بث سوبر لايف</span>
                   </button>
                 </div>
               )}
@@ -792,7 +820,7 @@ export function VideosModule({
               <div className="space-y-1.5 max-w-xs">
                 <h2 className="text-base font-extrabold">لا توجد بثوث نشطة في هذا القسم حالياً</h2>
                 <p className="text-xs text-white/70 leading-relaxed">
-                  ابدأ بثًا مباشرًا مع الهدايا والتحديات وقفل الغرفة.
+                  افتح بث سوبر لايف الآن مع الهدايا التفاعلية، تحديات PK، وقفل الغرفة برمز أو تذكرة NXC.
                 </p>
               </div>
               <button
@@ -801,7 +829,7 @@ export function VideosModule({
                 className="px-6 py-3 rounded-full bg-nox-gradient text-white text-xs font-extrabold inline-flex items-center gap-2 cursor-pointer shadow-xl active:scale-95 transition-transform"
               >
                 <Sparkles className="w-4 h-4" />
-                <span>ابدأ بثًا مباشرًا الآن</span>
+                <span>ابدأ بث سوبر لايف الآن ⚡</span>
               </button>
             </div>
           ) : (

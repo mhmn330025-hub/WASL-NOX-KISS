@@ -1749,7 +1749,7 @@ export function LiveModule({
           <div className="flex items-center justify-between">
             <h2 className="text-base font-extrabold flex items-center gap-2">
               <Flame className="w-5 h-5 text-[#E1306C]" />
-              إعداد بث مباشر جديد
+              إعداد بث سوبر لايف الجديد
             </h2>
             <button
               type="button"
@@ -1770,7 +1770,7 @@ export function LiveModule({
               required
               value={newTitle}
               onChange={(e) => setNewTitle(e.target.value)}
-              placeholder="عنوان البث"
+              placeholder="مثال: سهرة غنائية وهدايا سوبر لايف ⚡"
               className="w-full bg-[var(--nox-bg)] border border-[var(--nox-border)] focus:border-[#E1306C] rounded-2xl px-4 py-2.5 text-xs outline-none"
             />
           </div>
@@ -1887,16 +1887,13 @@ export function LiveModule({
 
   return (
     <div className="space-y-5">
-      {/* Header Banner */}
+      {/* Live section header */}
       <div className="bg-[var(--nox-surface)] border border-[var(--nox-border)] rounded-2xl p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 shadow-sm">
         <div>
           <h1 className="text-xl font-bold text-[var(--nox-text)] flex items-center gap-2">
             <Radio className="w-5 h-5 text-[#E1306C]" />
             NOX LIVE · البث المباشر
           </h1>
-          <p className="text-xs text-[var(--nox-muted)] mt-1">
-            بث فردي أو جماعي مع الدردشة والمشاهدين والضيوف والهدايا والتحديات وقفل البث.
-          </p>
         </div>
         <button
           type="button"
@@ -1904,7 +1901,7 @@ export function LiveModule({
           className="px-5 py-2.5 rounded-full bg-nox-gradient hover:opacity-95 text-white font-extrabold text-xs inline-flex items-center justify-center gap-2 cursor-pointer whitespace-nowrap shadow-md"
         >
           <Sparkles className="w-4 h-4" />
-          ابدأ بثًا مباشرًا
+          ابدأ البث المباشر الآن
         </button>
       </div>
 
@@ -1944,7 +1941,7 @@ export function LiveModule({
           <div className="col-span-full bg-[var(--nox-surface)] border border-[var(--nox-border)] rounded-2xl p-10 text-center space-y-3 shadow-sm">
             <Radio className="w-9 h-9 text-[#E1306C] mx-auto" />
             <h2 className="text-base font-bold text-[var(--nox-text)]">لا توجد جلسات بث نشطة في هذا القسم</h2>
-            <p className="text-xs text-[var(--nox-muted)]">ابدأ بثك المباشر الآن مع الدردشة والهدايا وإدارة الضيوف.</p>
+            <p className="text-xs text-[var(--nox-muted)]">افتح بثك المباشر الآن مع ميزات سوبر لايف والهدايا وقفل الغرفة.</p>
             <button
               type="button"
               onClick={() => setShowStartModal(true)}
@@ -2032,7 +2029,7 @@ export function LiveModule({
             <div className="flex items-center justify-between">
               <h2 className="text-base font-extrabold flex items-center gap-2">
                 <Flame className="w-5 h-5 text-[#E1306C]" />
-                إعداد بث مباشر جديد
+                إعداد بث سوبر لايف الجديد
               </h2>
               <button
                 type="button"
@@ -2050,7 +2047,7 @@ export function LiveModule({
                 required
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
-                placeholder="عنوان البث"
+                placeholder="مثال: سهرة غنائية وهدايا سوبر لايف ⚡"
                 className="w-full bg-[var(--nox-bg)] border border-[var(--nox-border)] focus:border-[#E1306C] rounded-2xl px-4 py-2.5 text-xs outline-none"
               />
             </div>

@@ -409,8 +409,64 @@ export async function syncFirebaseUserToFirestore(
 }
 
 export async function ensureAdminDefaultsSeeded(isAdmin: boolean, adminUid: string): Promise<void> {
-  void isAdmin;
-  void adminUid;
+  if (!isAdmin) return;
+  try {
+    const settingsRef = doc(db, 'system_settings', 'global');
+    const settingsSnap = await getDoc(settingsRef);
+    if (!settingsSnap.exists()) {
+      await setDoc(settingsRef, {
+        orangeCashNumber: '01200000000',
+        orangeCashInstructions:
+          'قم بتحويل قيمة الباقة إلى رقم Orange Cash الموضح، ثم أدخل رقم الهاتف المحوّل منه والرقم المرجعي للعملية لإتمام المراجعة.',
+        liveEnabled: true,
+        gamesMaxRooms: 100,
+        gamesMaxPlayersPerRoom: 10,
+        updatedBy: adminUid,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    const giftsSnap = await getDocs(query(collection(db, 'gift_catalog'), limit(5)));
+    if (giftsSnap.empty) {
+      const defaults = [
+        { id: 'gift_bolt', name: 'شرارة البرق', iconKey: 'zap', priceNxc: 10, xpValue: 15, effectStyle: 'gold_spark', active: true },
+        { id: 'gift_crown', name: 'تاج نوكس', iconKey: 'crown', priceNxc: 50, xpValue: 75, effectStyle: 'royal_burst', active: true },
+        { id: 'gift_rocket', name: 'صاروخ البث', iconKey: 'rocket', priceNxc: 150, xpValue: 220, effectStyle: 'meteor_flare', active: true },
+        { id: 'gift_diamond', name: 'ماسة القمة', iconKey: 'gem', priceNxc: 500, xpValue: 750, effectStyle: 'prism_nova', active: true },
+      ];
+      for (const item of defaults) {
+        await setDoc(doc(db, 'gift_catalog', item.id), {
+          name: item.name,
+          iconKey: item.iconKey,
+          priceNxc: item.priceNxc,
+          xpValue: item.xpValue,
+          effectStyle: item.effectStyle,
+          active: item.active,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    const pkgSnap = await getDocs(query(collection(db, 'nxc_packages'), limit(5)));
+    if (pkgSnap.empty) {
+      const pkgs = [
+        { id: 'pkg_starter', title: 'باقة البداية', amountNxc: 100, bonusNxc: 10, priceEgp: 50, active: true },
+        { id: 'pkg_pro', title: 'باقة المبدعين', amountNxc: 500, bonusNxc: 75, priceEgp: 220, active: true },
+        { id: 'pkg_vip', title: 'باقة القمة', amountNxc: 1500, bonusNxc: 300, priceEgp: 600, active: true },
+      ];
+      for (const p of pkgs) {
+        await setDoc(doc(db, 'nxc_packages', p.id), {
+          title: p.title,
+          amountNxc: p.amountNxc,
+          bonusNxc: p.bonusNxc,
+          priceEgp: p.priceEgp,
+          active: p.active,
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+  } catch (err) {
+    console.warn('Admin default seeding skipped:', err);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -420,7 +476,9 @@ export async function fetchPublicUsers(maxCount = 40): Promise<NoxUserPublic[]> 
   try {
     const q = query(collection(db, 'users_public'), where('isBanned', '==', false), limit(maxCount));
     const snap = await getDocs(q);
-    return snap.docs.map((d): NoxUserPublic => {
+    return snap.docs
+      .filter((d) => !LEGACY_DEMO_STORE_PRODUCT_IDS.has(d.id))
+      .map((d) => {
       const data = d.data();
       return {
         ...(data as Omit<NoxUserPublic, 'createdAt' | 'updatedAt'>),
@@ -2314,7 +2372,11 @@ export async function fetchGiftCatalog(includeInactive = false): Promise<NoxGift
       : query(collection(db, 'gift_catalog'), where('active', '==', true), limit(50));
     const snap = await getDocs(q);
     if (snap.empty) {
-      return [];
+      return [
+        { id: 'gift_bolt', name: 'شرارة البرق', iconKey: 'zap', priceNxc: 10, xpValue: 15, effectStyle: 'gold_spark', active: true, updatedAt: new Date().toISOString() },
+        { id: 'gift_crown', name: 'تاج نوكس', iconKey: 'crown', priceNxc: 50, xpValue: 75, effectStyle: 'royal_burst', active: true, updatedAt: new Date().toISOString() },
+        { id: 'gift_rocket', name: 'صاروخ البث', iconKey: 'rocket', priceNxc: 150, xpValue: 220, effectStyle: 'meteor_flare', active: true, updatedAt: new Date().toISOString() },
+      ];
     }
     return snap.docs.map((d) => {
       const data = d.data();
@@ -2336,7 +2398,10 @@ export async function fetchNxcPackages(includeInactive = false): Promise<NoxPack
       : query(collection(db, 'nxc_packages'), where('active', '==', true), limit(30));
     const snap = await getDocs(q);
     if (snap.empty) {
-      return [];
+      return [
+        { id: 'pkg_starter', title: 'باقة البداية', amountNxc: 100, bonusNxc: 10, priceEgp: 50, active: true, updatedAt: new Date().toISOString() },
+        { id: 'pkg_pro', title: 'باقة المبدعين', amountNxc: 500, bonusNxc: 75, priceEgp: 220, active: true, updatedAt: new Date().toISOString() },
+      ];
     }
     return snap.docs.map((d) => {
       const data = d.data();
@@ -3635,11 +3700,14 @@ import type {
   NoxStoreProduct,
 } from '../types/nox';
 
-const DEFAULT_SEEDED_PRODUCTS: NoxStoreProduct[] = [];
-
-export async function ensureStoreFlagshipSeeded(session: NoxSessionUser): Promise<void> {
-  void session;
-}
+// IDs used only by the former built-in demo storefront. Hide these old seeded records
+// without touching real merchants, products, orders, or member data.
+const LEGACY_DEMO_STORE_PRODUCT_IDS = new Set([
+  'prod_nox_headphones',
+  'prod_nox_smartwatch',
+  'prod_nox_fragrance',
+  'prod_nox_sneaker',
+]);
 
 export async function fetchStoreMerchants(session: NoxSessionUser): Promise<NoxStoreMerchant[]> {
   if (session.authMode === 'local_api') {
@@ -3648,9 +3716,7 @@ export async function fetchStoreMerchants(session: NoxSessionUser): Promise<NoxS
     const res = await fetch('/api/v1/store/merchants', { headers });
     if (!res.ok) return [];
     const data = await res.json();
-    return Array.isArray(data.merchants)
-      ? data.merchants.filter((merchant: NoxStoreMerchant) => merchant.uid !== 'nox_official_store')
-      : [];
+    return Array.isArray(data.merchants) ? data.merchants : [];
   }
 
   try {
@@ -3676,7 +3742,7 @@ export async function fetchStoreMerchants(session: NoxSessionUser): Promise<NoxS
         createdAt: toIso(data.createdAt),
         updatedAt: toIso(data.updatedAt),
       };
-    }).filter((merchant) => merchant.uid !== 'nox_official_store');
+    });
   } catch {
     return [];
   }
@@ -3797,13 +3863,11 @@ export async function fetchStoreProducts(
 ): Promise<NoxStoreProduct[]> {
   if (session.authMode === 'local_api') {
     const res = await fetch(`/api/v1/store/products${includeInactive ? '?includeInactive=1' : ''}`);
-    if (!res.ok) return DEFAULT_SEEDED_PRODUCTS;
+    if (!res.ok) return [];
     const data = await res.json();
-    if (!Array.isArray(data.products)) return [];
-    const demoIds = new Set(['prod_nox_headphones', 'prod_nox_smartwatch', 'prod_nox_fragrance', 'prod_nox_sneaker']);
-    return data.products.filter((product: NoxStoreProduct) =>
-      product.merchantUid !== 'nox_official_store' && !demoIds.has(product.id),
-    );
+    return Array.isArray(data.products)
+      ? data.products.filter((product: NoxStoreProduct) => !LEGACY_DEMO_STORE_PRODUCT_IDS.has(product.id))
+      : [];
   }
   try {
     const q = session.isAdmin
@@ -3811,10 +3875,9 @@ export async function fetchStoreProducts(
       : query(collection(db, 'store_products'), where('active', '==', true), limit(100));
     const snap = await getDocs(q);
     if (snap.empty) {
-      return DEFAULT_SEEDED_PRODUCTS;
+      return [];
     }
-    const demoIds = new Set(['prod_nox_headphones', 'prod_nox_smartwatch', 'prod_nox_fragrance', 'prod_nox_sneaker']);
-    return snap.docs.map((d): NoxStoreProduct => {
+    return snap.docs.map((d) => {
       const data = d.data();
       return {
         id: d.id,
@@ -3837,11 +3900,9 @@ export async function fetchStoreProducts(
         createdAt: toIso(data.createdAt),
         updatedAt: toIso(data.updatedAt),
       };
-    }).filter((product) =>
-      product.merchantUid !== 'nox_official_store' && !demoIds.has(product.id),
-    );
+    });
   } catch {
-    return DEFAULT_SEEDED_PRODUCTS;
+    return [];
   }
 }
 

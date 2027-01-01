@@ -52,13 +52,6 @@ interface CartItem {
   quantity: number;
 }
 
-const PRESET_PRODUCT_IMAGES = [
-  { label: 'سماعة NOX Studio ANC', url: NOX_ASSETS.storeHeadphones },
-  { label: 'ساعة NOX Titan تيتانيوم', url: NOX_ASSETS.storeSmartwatch },
-  { label: 'عطر Lumin Amber الملكي', url: NOX_ASSETS.storeFragrance },
-  { label: 'حذاء NOX Urban الرياضي', url: NOX_ASSETS.storeSneaker },
-];
-
 const ORDER_STATUS_META: Record<NoxStoreOrderStatus, { label: string; colorClass: string }> = {
   pending: { label: 'تم التأكيد · قيد التجهيز', colorClass: 'text-amber-500' },
   processing: { label: 'جارٍ التغليف في المخزن', colorClass: 'text-sky-500' },
@@ -892,20 +885,7 @@ export function StoreModule({
                   />
                 </label>
               </div>
-              <div className="grid grid-cols-4 gap-1.5">
-                {PRESET_PRODUCT_IMAGES.map((img) => (
-                  <button
-                    key={img.url}
-                    type="button"
-                    onClick={() => setProdImageUrl(img.url)}
-                    className={`rounded-xl overflow-hidden border-2 aspect-square cursor-pointer ${
-                      prodImageUrl === img.url ? 'border-[#E1306C]' : 'border-transparent opacity-75'
-                    }`}
-                  >
-                    <img src={img.url} alt={img.label} className="w-full h-full object-cover" />
-                  </button>
-                ))}
-              </div>
+
             </div>
 
             <button

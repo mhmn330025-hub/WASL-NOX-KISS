@@ -118,3 +118,29 @@ Before writing or enabling the AppDeploy subscription route, establish a documen
 ### Current state
 
 This remains an architecture-only migration plan. No AppDeploy app exists in the connected account at the time of this check, and no backend adapter or production deployment has been created. The existing Express/WebSocket transport remains in place.
+
+## Migration gate decision
+
+The current AppDeploy realtime reference documents:
+
+- Frontend: `ws.connect()`, `conn.ready`, `conn.connectionId`, message/open/close/error handlers, and disconnect.
+- Backend: `ws.send(connection_id | connection_ids, payload)`.
+- Subscription creation: an application HTTP route receives `connection_id`, `entity_type`, and `entity_id`.
+- Reconnection: the SDK does not reconnect automatically; the client must reconnect and subscribe again with the new connection ID.
+
+The reviewed reference does not document a backend operation that authenticates or introspects the owner of a supplied connection ID, nor a client-to-server WebSocket message API for a challenge/response proof. AppDeploy `requireAuth()` authenticates AppDeploy identities, which are not WASL NOX Firebase UIDs. Therefore a route that trusts a client-supplied `connection_id` after separately verifying a Firebase token would still permit connection-ID substitution unless AppDeploy supplies an ownership proof or a supported binding mechanism.
+
+**Decision: do not implement or deploy private chat subscriptions on this basis.** Keep the existing Firebase-authenticated Firestore listeners as the durable and currently authorized chat delivery path. Do not migrate private chat notifications, typing, call signaling, or other sensitive events to AppDeploy until connection ownership can be verified server-side.
+
+### Required acceptance tests before cutover
+
+1. A Firebase user cannot register or subscribe another user's connection ID.
+2. A non-member cannot subscribe to a conversation, even with a valid Firebase token.
+3. A revoked/expired Firebase token cannot keep receiving private events.
+4. A reconnect creates a fresh connection ID and requires fresh authorization and subscription.
+5. Unsubscribe and disconnect stop all further private event delivery.
+6. Events are sent only to currently authorized members; no message body is copied into a client-controlled notification payload.
+7. Firestore remains the source of truth; a reconnect reloads durable messages and deduplicates by message ID.
+8. Load tests measure connection setup, event latency, reconnect behavior, and delivery failure rates before any production cutover.
+
+This gate is a security requirement, not a completed migration. No AppDeploy app is present in the connected account, no source adapter has been deployed, and the existing mobile app transport has not been switched.

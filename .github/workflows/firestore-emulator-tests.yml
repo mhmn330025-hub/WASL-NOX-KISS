@@ -1,0 +1,40 @@
+name: Firestore Emulator Rules Tests
+
+on:
+  push:
+    branches: [cleanup-demo-content]
+    paths:
+      - 'firestore.rules'
+      - 'firebase.json'
+      - 'tests/firestore-rules.test.ts'
+      - '.github/workflows/firestore-emulator-tests.yml'
+  pull_request:
+    paths:
+      - 'firestore.rules'
+      - 'firebase.json'
+      - 'tests/firestore-rules.test.ts'
+      - '.github/workflows/firestore-emulator-tests.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  firestore-rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm ci
+      - name: Install ephemeral emulator test tools
+        run: npm install --no-save --package-lock=false firebase-tools @firebase/rules-unit-testing
+      - name: Run Firestore rules tests in the emulator
+        run: npx firebase emulators:exec --only firestore --project demo-wasl-nox-rules "npx tsx --test tests/firestore-rules.test.ts"

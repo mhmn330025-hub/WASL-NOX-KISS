@@ -117,3 +117,13 @@ Read-only repository review on 2027-01-01:
 ### Readiness decision
 
 Do not add Firebase Admin credentials or activate the verifier yet. First confirm the intended backend hosting/runtime target and its server-side secret mechanism. Separately, correct the runtime port handling to honor the platform-provided `PORT` while retaining a local default, then validate build, typecheck, and tests. Only after that should the Admin SDK dependency be installed through npm with a regenerated lockfile and the credential supplied through the chosen host's secret store. No existing accounts should be enumerated, imported, matched, or linked in this phase.
+
+
+## Confirmed registration input policy (2027-01-01)
+
+- Email address and password are required for every new registration.
+- Phone number is optional and may be left blank.
+- No phone-only registration, SMS OTP, or paid SMS verification is part of the approved signup flow.
+- Email verification is not required to complete signup. The account's email remains unverified unless the user independently verifies it later.
+- The current branch now enforces the email-required/phone-optional input contract in both the registration form and the Express registration endpoint. This is only an input-validation change; it does **not** mean the Firebase Authentication identity bridge has been implemented. The existing local API registration/session model remains in place until the Firebase-backed new-account flow is implemented and tested separately.
+- Existing login behavior, existing accounts, and phone-based login for existing accounts are not changed by this registration-only adjustment.

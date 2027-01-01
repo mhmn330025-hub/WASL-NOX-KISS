@@ -86,21 +86,70 @@ test('even verified clients cannot create wallets directly', async () => {
   }));
 });
 
-test('unverified new users are currently blocked from Firestore conversations and messages', async () => {
-  const db = env.authenticatedContext('new-user', {
+test('unverified authenticated members can read and send chat messages, but non-members cannot', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const adminDb = context.firestore();
+    const now = new Date();
+    await setDoc(doc(adminDb, 'conversations/conversation-1'), {
+      type: 'direct',
+      title: 'Test conversation',
+      createdBy: 'new-user',
+      participantUids: ['new-user', 'other-user'],
+      createdAt: now,
+      updatedAt: now,
+    });
+    await setDoc(doc(adminDb, 'conversations/conversation-1/members/new-user'), {
+      userId: 'new-user',
+      displayName: 'New User',
+      username: 'newuser',
+      role: 'owner',
+      joinedAt: now,
+    });
+    await setDoc(doc(adminDb, 'conversations/conversation-1/members/other-user'), {
+      userId: 'other-user',
+      displayName: 'Other User',
+      username: 'otheruser',
+      role: 'member',
+      joinedAt: now,
+    });
+    await setDoc(doc(adminDb, 'conversations/conversation-1/messages/message-1'), {
+      senderUid: 'other-user',
+      senderName: 'Other User',
+      kind: 'text',
+      content: 'Hello',
+      createdAt: now,
+    });
+  });
+
+  const memberDb = env.authenticatedContext('new-user', {
     email: 'new@example.test',
     email_verified: false,
   }).firestore();
 
-  // Known policy mismatch: product registration does not require email verification,
-  // while current conversation and message rules require email_verified == true.
-  await assertFails(getDoc(doc(db, 'conversations/conversation-1')));
-  await assertFails(getDoc(doc(db, 'conversations/conversation-1/messages/message-1')));
-  await assertFails(setDoc(doc(db, 'conversations/conversation-1/messages/message-1'), {
+  assert.equal((await getDoc(doc(memberDb, 'conversations/conversation-1'))).exists(), true);
+  assert.equal((await getDoc(doc(memberDb, 'conversations/conversation-1/members/new-user'))).exists(), true);
+  assert.equal((await getDoc(doc(memberDb, 'conversations/conversation-1/messages/message-1'))).exists(), true);
+
+  await setDoc(doc(memberDb, 'conversations/conversation-1/messages/message-2'), {
     senderUid: 'new-user',
     senderName: 'New User',
     kind: 'text',
-    content: 'Hello',
+    content: 'Reply',
+    createdAt: serverTimestamp(),
+  });
+  assert.equal((await getDoc(doc(memberDb, 'conversations/conversation-1/messages/message-2'))).exists(), true);
+
+  const outsiderDb = env.authenticatedContext('outsider', {
+    email: 'outsider@example.test',
+    email_verified: false,
+  }).firestore();
+  await assertFails(getDoc(doc(outsiderDb, 'conversations/conversation-1')));
+  await assertFails(getDoc(doc(outsiderDb, 'conversations/conversation-1/messages/message-1')));
+  await assertFails(setDoc(doc(outsiderDb, 'conversations/conversation-1/messages/forged'), {
+    senderUid: 'outsider',
+    senderName: 'Outsider',
+    kind: 'text',
+    content: 'Not a member',
     createdAt: serverTimestamp(),
   }));
 });

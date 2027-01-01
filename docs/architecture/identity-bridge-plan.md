@@ -109,14 +109,14 @@ Read-only repository review on 2027-01-01:
 - `README.md` documents a combined Express + Vite server started by `npm start` (or `npm run dev`) and requires Node.js 22 or newer within major version 22.
 - `package.json` declares `start: tsx server.ts`, `build: vite build`, `lint: tsc --noEmit`, and `test: tsx --test tests/*.test.ts`.
 - `package-lock.json` is lockfileVersion 3 and its root dependency declarations match `package.json`. Firebase client SDK is present; `firebase-admin` is absent.
-- `.env.example` documents a `PORT` variable and multiple server-side secret placeholders, but the inspected `server.ts` currently hardcodes `const PORT = 3000` and does not read `process.env.PORT`. The deployment port contract is therefore not yet implemented consistently.
+- `.env.example` documents a `PORT` variable. The current `server.ts` reads `process.env.PORT`, validates that it is an integer from 1 to 65535, and falls back to the documented local default only when the variable is unset. The HTTP server binds to `0.0.0.0`.
 - `server.ts` starts the HTTP server on `0.0.0.0`; the app includes WebSocket handling in the same server process.
 - No deployment provider, production service URL, or confirmed secret-injection mechanism is documented in the reviewed README/package files. A lookup of `.github/workflows` on this branch returned not found; no CI/deployment workflow was confirmed by this review.
 - The repository exposes no confirmed safe route for adding Firebase Admin credentials. Do not add credentials to source control, and do not infer a host from development proxy settings.
 
 ### Readiness decision
 
-Do not add Firebase Admin credentials or activate the verifier yet. First confirm the intended backend hosting/runtime target and its server-side secret mechanism. Separately, correct the runtime port handling to honor the platform-provided `PORT` while retaining a local default, then validate build, typecheck, and tests. Only after that should the Admin SDK dependency be installed through npm with a regenerated lockfile and the credential supplied through the chosen host's secret store. No existing accounts should be enumerated, imported, matched, or linked in this phase.
+Do not add Firebase Admin credentials or activate the verifier yet. First confirm the intended backend hosting/runtime target and its server-side secret mechanism. The runtime `PORT` handling is already implemented in `server.ts`; keep it covered by the build/typecheck/test workflow. Next, establish reproducible Firebase Emulator rules tests before any rules or Admin-auth changes. Only after that should the Admin SDK dependency be installed through npm with a regenerated lockfile and the credential supplied through the chosen host's secret store. No existing accounts should be enumerated, imported, matched, or linked in this phase.
 
 
 ## Confirmed registration input policy (2027-01-01)

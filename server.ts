@@ -4224,86 +4224,12 @@ app.post('/api/v1/live/:id/unlock', async (req: Request, res: Response) => {
     return;
   }
 
-  // Ticket unlock
-  const ticketCost = Math.max(1, room.ticketPriceNxc);
-  const localViewer = accountsByUid.get(userCheck.uid);
-  let nextBalance: number | undefined;
-
-  if (localViewer) {
-    const cleanKey =
-      typeof idempotencyKey === 'string' && idempotencyKey.length >= 6
-        ? idempotencyKey
-        : `live_ticket_${room.id}_${userCheck.uid}_${Date.now()}`;
-    if (seenIdempotencyKeys.has(cleanKey)) {
-      res.status(409).json({ error: 'تم معالجة هذه التذكرة مسبقاً.' });
-      return;
-    }
-    if (localViewer.balanceNxc < ticketCost) {
-      res.status(400).json({ error: `رصيد NXC غير كافٍ لشراء تذكرة الدخول (${ticketCost} NXC).` });
-      return;
-    }
-    seenIdempotencyKeys.add(cleanKey);
-    localViewer.balanceNxc -= ticketCost;
-    localViewer.updatedAt = new Date().toISOString();
-    nextBalance = localViewer.balanceNxc;
-    localWalletTxLedger.push({
-      id: `tx_${crypto.randomUUID().slice(0, 10)}`,
-      uid: localViewer.uid,
-      counterpartyUid: room.hostUid,
-      type: 'gift_send',
-      amountNxc: ticketCost,
-      direction: 'debit',
-      referenceId: room.id,
-      idempotencyKey: cleanKey,
-      note: `تذكرة دخول بث: ${room.title}`,
-      createdAt: new Date().toISOString(),
-    });
-    const hostAcc = accountsByUid.get(room.hostUid);
-    if (hostAcc && hostAcc.uid !== localViewer.uid) {
-      hostAcc.balanceNxc += ticketCost;
-      hostAcc.updatedAt = new Date().toISOString();
-      localWalletTxLedger.push({
-        id: `tx_${crypto.randomUUID().slice(0, 10)}`,
-        uid: hostAcc.uid,
-        counterpartyUid: localViewer.uid,
-        type: 'gift_receive',
-        amountNxc: ticketCost,
-        direction: 'credit',
-        referenceId: room.id,
-        idempotencyKey: `${cleanKey}_host`,
-        note: `تذكرة دخول بث من ${localViewer.displayName}`,
-        createdAt: new Date().toISOString(),
-      });
-    }
-  } else if (!firebaseTicketPaid) {
-    res.status(402).json({ error: `يتطلب هذا البث تذكرة دخول بقيمة ${ticketCost} NXC.` });
-    return;
-  }
-
-  room.unlockedUids.add(userCheck.uid);
-  room.totalGiftsNxc += ticketCost;
-  const prevSup = room.supporterTotals.get(userCheck.uid);
-  room.supporterTotals.set(userCheck.uid, {
-    uid: userCheck.uid,
-    displayName: userCheck.displayName || 'مشاهد',
-    level: prevSup?.level || 1,
-    totalNxc: (prevSup?.totalNxc || 0) + ticketCost,
-  });
-
-  broadcastToLive(room.id, {
-    event: 'live:ticket_unlocked',
-    sessionId: room.id,
-    uid: userCheck.uid,
-    displayName: userCheck.displayName || 'مشاهد',
-    amountNxc: ticketCost,
-    totalGiftsNxc: room.totalGiftsNxc,
-    topSupporters: getLiveTopSupporters(room),
-  });
-
-  res.json({
-    unlocked: true,
-    balanceNxc: nextBalance,
-    session: serializeServerLiveRoom(room, userCheck.uid),
+  // Paid ticket access is intentionally fail-closed until a durable, server-verified
+  // wallet transaction is wired to the production database. Never trust payment
+  // flags supplied by the client, and never charge the in-memory local wallet.
+  res.status(503).json({
+    error: 'شراء تذاكر البث غير متاح مؤقتاً حتى تفعيل الدفع الآمن عبر قاعدة البيانات.',
+    code: 'LIVE_TICKET_PURCHASE_NOT_CONFIGURED',
   });
 });
 

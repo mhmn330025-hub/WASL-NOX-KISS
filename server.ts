@@ -651,6 +651,7 @@ function serializeKissRoom(room: KissRoom) {
     currentQuestion: null,
     lastSpinResult: room.lastSpinResult,
     players: Array.from(room.players.values())
+      .filter((p) => p.connected && p.state !== 'Away' && p.state !== 'Disconnected' && p.state !== 'Kicked')
       .map((p) => ({ ...p, isModerator: room.moderators.has(p.uid) }))
       .sort((a, b) => a.seat - b.seat),
     roomChat: room.roomChat.slice(-60),
@@ -669,7 +670,7 @@ const BOTTLE_PERIMETER_SLOTS: { col: number; row: number }[] = [
 function getBottleSlotAngleDeg(slotIdx: number): number {
   const pos = BOTTLE_PERIMETER_SLOTS[Math.max(0, Math.min(BOTTLE_PERIMETER_SLOTS.length - 1, slotIdx))];
   // App root uses dir="rtl", so CSS grid col=1 sits on the right (+X) and col=4 on the left (-X).
-  const raw = Math.round((Math.atan2(2.5 - pos.col, 2.5 - pos.row) * 180) / Math.PI);
+  const raw = Math.round((Math.atan2(3 - pos.col, 3 - pos.row) * 180) / Math.PI);
   return ((raw % 360) + 360) % 360;
 }
 
@@ -3733,10 +3734,7 @@ app.post('/api/v1/kiss/rooms', async (req: Request, res: Response) => {
     res.status(400).json({ error: 'يرجى إدخال عنوان للغرفة.' });
     return;
   }
-  const clampedMaxPlayers = Math.max(
-    2,
-    Math.min(MAX_PLAYERS_PER_ROOM, Math.round(Number(maxPlayers) || MAX_PLAYERS_PER_ROOM)),
-  );
+  const clampedMaxPlayers = MAX_PLAYERS_PER_ROOM;
   const validVis =
     visibility === 'private' || visibility === 'invite' || visibility === 'host'
       ? visibility

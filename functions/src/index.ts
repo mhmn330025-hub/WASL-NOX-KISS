@@ -879,3 +879,68 @@ export const getNoxDailyRewardsState = onCall(
     };
   },
 );
+
+
+export const updateNoxStoreOrderStatus = onCall(
+  { region: 'us-central1', maxInstances: 20 },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
+    const orderId = cleanText(request.data?.orderId, 1, 128);
+    const nextStatus = request.data?.status;
+    const allowedStatuses = ['pending', 'processing', 'shipped', 'delivered', 'cancelled'];
+    if (!allowedStatuses.includes(String(nextStatus))) throw new HttpsError('invalid-argument', 'حالة الطلب غير صحيحة.');
+    const trackingNote = typeof request.data?.trackingNote === 'string' ? request.data.trackingNote.trim().slice(0, 240) : '';
+    const orderRef = firestore.collection('store_orders').doc(orderId);
+    const adminRef = firestore.collection('admins').doc(uid);
+    return firestore.runTransaction(async (tx) => {
+      const [orderSnap, adminSnap] = await Promise.all([tx.get(orderRef), tx.get(adminRef)]);
+      if (!orderSnap.exists) throw new HttpsError('not-found', 'الطلب غير موجود.');
+      const order = orderSnap.data()!;
+      const isAdmin = request.auth?.token?.admin === true || adminSnap.exists;
+      const isMerchant = order.merchantUid === uid;
+      const isBuyer = order.buyerUid === uid;
+      const current = String(order.status || '');
+      const target = String(nextStatus);
+      if (!isAdmin && !isMerchant && !isBuyer) throw new HttpsError('permission-denied', 'لا تملك صلاحية تحديث هذا الطلب.');
+      const transitionAllowed =
+        (current === 'pending' && (target === 'processing' || target === 'cancelled')) ||
+        (current === 'processing' && (target === 'shipped' || target === 'cancelled')) ||
+        (current === 'shipped' && target === 'delivered');
+      if (!isAdmin && !transitionAllowed) throw new HttpsError('failed-precondition', 'انتقال حالة الطلب غير مسموح.');
+      if (isBuyer && !(current === 'pending' && target === 'cancelled')) {
+        throw new HttpsError('permission-denied', 'يمكن للمشتري إلغاء الطلب قبل بدء تجهيزه فقط.');
+      }
+      if (isMerchant && !isAdmin && !['processing', 'shipped', 'delivered', 'cancelled'].includes(target)) {
+        throw new HttpsError('permission-denied', 'التاجر لا يملك هذه الصلاحية.');
+      }
+      if (current === target) return { status: current, duplicate: true };
+      if (['delivered', 'cancelled'].includes(current)) throw new HttpsError('failed-precondition', 'الطلب مغلق بالفعل.');
+      const now = FieldValue.serverTimestamp();
+      tx.update(orderRef, {
+        status: target,
+        ...(trackingNote ? { trackingNote } : {}),
+        updatedAt: now,
+      });
+      const notificationRef = firestore.collection('notifications').doc('store_order_' + orderId + '_' + target);
+      const recipientUid = isBuyer ? order.merchantUid : order.buyerUid;
+      tx.set(notificationRef, {
+        recipientUid, actorUid: uid, actorName: 'متجر NOX', type: 'admin',
+        title: target === 'shipped' ? 'تم شحن طلبك' :
+          target === 'delivered' ? 'تم تسليم طلبك' :
+          target === 'cancelled' ? 'تم إلغاء الطلب' :
+          target === 'processing' ? 'بدأ تجهيز طلبك' : 'تحديث حالة الطلب',
+        body: trackingNote || ('حالة الطلب: ' + target),
+        targetModule: 'store', targetId: orderId, read: false, createdAt: now,
+      }, { merge: true });
+      if (isAdmin) {
+        tx.set(firestore.collection('admin_audit_logs').doc('store_order_' + orderId + '_' + target), {
+          adminUid: uid, action: 'STORE_ORDER_' + target.toUpperCase(),
+          targetType: 'store_orders', targetId: orderId,
+          details: trackingNote || 'تحديث حالة طلب المتجر', createdAt: now,
+        }, { merge: true });
+      }
+      return { status: target, duplicate: false };
+    });
+  },
+);

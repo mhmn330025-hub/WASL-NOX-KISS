@@ -35,6 +35,15 @@ Firestore-wallet, and local in-memory persistence assumptions.
 - Added focused adapter tests and a rollout note.
 - Updated `.env.example` to describe Backblaze B2, Upstash Redis, and Firebase Admin/FCM configuration without real credentials.
 
+### Wallet cutover status (repository code only)
+
+- The Firebase client now calls the Node.js API for welcome-wallet bootstrap, wallet balance, and transaction history. The API derives identity from a verified Firebase ID token and uses the server-only Supabase adapter.
+- Added the forward-only migration `003_nox_core_wallet_history.sql` for bounded ledger reads. It depends on migration 002.
+- Legacy Firebase callable handlers that mutate NXC balances or wallet-related requests are now fail-closed. They must not be re-enabled until equivalent atomic Supabase operations and end-to-end tests exist.
+- The legacy Firestore callable handlers for gifts, NXC purchases, recharge approval, payout reservation/review, paid video unlocks, and daily rewards are therefore unavailable for now. This is intentional protection against split-brain balances.
+- The client still contains call sites for several legacy callable names; these now receive a controlled failed-precondition response. UI affordances should remain disabled or explain that the wallet operation is temporarily unavailable until the Supabase transaction endpoints are implemented.
+- The Supabase migrations remain unapplied to production. The bootstrap endpoint will fail closed until migration 002 is safely applied and server-only Supabase environment variables are configured.
+
 ### Not yet connected or enabled
 
 - The SQL migration has **not** been applied to the live Supabase project.

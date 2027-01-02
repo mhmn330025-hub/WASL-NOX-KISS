@@ -41,8 +41,10 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return isVerifiedUser() && (
-        request.auth.token.email == 'mhmn330025@gmail.com' ||
+      // Never grant admin access by email: email verification is intentionally disabled.
+      // Use a server-assigned custom claim or a server-managed admins document only.
+      return isSignedIn() && (
+        request.auth.token.admin == true ||
         exists(/databases/$(database)/documents/admins/$(request.auth.uid))
       );
     }

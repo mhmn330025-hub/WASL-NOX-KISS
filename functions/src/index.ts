@@ -426,6 +426,7 @@ export const sendNoxGift = onCall(
     const recipientWalletRef = firestore.collection('wallets').doc(recipientUid);
     const senderProfileRef = firestore.collection('users_public').doc(uid);
     const recipientProfileRef = firestore.collection('users_public').doc(recipientUid);
+    const recipientPrivateRef = firestore.collection('users_private').doc(recipientUid);
     const giftRef = firestore.collection('gift_catalog').doc(giftId);
     const opRef = firestore.collection('wallet_operations').doc(operationDocId(uid, idempotencyKey));
     const debitRef = firestore.collection('wallet_transactions').doc(operationDocId(uid, idempotencyKey) + '_debit');
@@ -433,9 +434,10 @@ export const sendNoxGift = onCall(
     const notificationRef = firestore.collection('notifications').doc(operationDocId(uid, idempotencyKey) + '_notice');
     const liveRef = liveSessionId ? firestore.collection('live_sessions').doc(liveSessionId) : null;
     return firestore.runTransaction(async (tx) => {
-      const [op, gift, senderWallet, recipientWallet, senderProfile, recipientProfile, live] = await Promise.all([
+      const [op, gift, senderWallet, recipientWallet, senderProfile, recipientProfile, recipientPrivate, live] = await Promise.all([
         tx.get(opRef), tx.get(giftRef), tx.get(senderWalletRef), tx.get(recipientWalletRef),
-        tx.get(senderProfileRef), tx.get(recipientProfileRef), liveRef ? tx.get(liveRef) : Promise.resolve(null),
+        tx.get(senderProfileRef), tx.get(recipientProfileRef), tx.get(recipientPrivateRef),
+        liveRef ? tx.get(liveRef) : Promise.resolve(null),
       ]);
       if (op.exists) return { status: 'already_sent', duplicate: true };
       if (!gift.exists || gift.data()?.active !== true) throw new HttpsError('not-found', 'الهدية غير متاحة.');
@@ -444,6 +446,9 @@ export const sendNoxGift = onCall(
       }
       if (recipientProfile.data()?.isBanned === true || senderProfile.data()?.isBanned === true) {
         throw new HttpsError('permission-denied', 'لا يمكن تنفيذ الهدية لهذا الحساب.');
+      }
+      if (recipientPrivate.exists && recipientPrivate.data()?.privacyGifts === 'private') {
+        throw new HttpsError('permission-denied', 'هذا الحساب لا يستقبل الهدايا حالياً.');
       }
       if (liveRef && !live?.exists) throw new HttpsError('not-found', 'جلسة البث غير موجودة.');
       const giftData = gift.data()!;
@@ -694,7 +699,7 @@ export const purchaseNoxStoreProduct = onCall(
         tx.get(merchantRef), paymentMethod === 'nxc' ? tx.get(buyerWalletRef) : Promise.resolve(null),
         paymentMethod === 'nxc' ? tx.get(merchantWalletRef) : Promise.resolve(null),
       ]);
-      if (!merchant.exists || merchant.data()?.active !== true) throw new HttpsError('failed-precondition', 'المتجر غير نشط.');
+      if (!merchant.exists || merchant.data()?.active !== true || merchant.data()?.verified !== true) throw new HttpsError('failed-precondition', 'المتجر غير نشط أو غير معتمد.');
       const stock = safeWalletAmount(prod.stock);
       const unitPrice = safeWalletAmount(prod.priceNxc);
       if (unitPrice <= 0 || stock < quantity) throw new HttpsError('failed-precondition', 'المخزون أو سعر المنتج غير صالح.');

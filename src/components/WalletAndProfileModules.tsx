@@ -103,7 +103,7 @@ export function WalletModule({
   const [walletTab, setWalletTab] = useState<'recharge' | 'earnings' | 'vip'>('recharge');
   const [selectedPkg, setSelectedPkg] = useState<NoxPackage | null>(packages[0] || null);
   const [amountNxc, setAmountNxc] = useState(packages[0]?.amountNxc || 100);
-  const [amountEgp, setAmountEgp] = useState(packages[0]?.priceEgp || 50);
+  const [amountEgp, setAmountEgp] = useState(packages[0]?.priceUsd || 1);
   const [senderPhone, setSenderPhone] = useState('');
   const [transferRef, setTransferRef] = useState('');
   const [requests, setRequests] = useState<NoxRechargeRequest[]>([]);
@@ -146,56 +146,19 @@ export function WalletModule({
     if (packages.length > 0 && !selectedPkg) {
       setSelectedPkg(packages[0]);
       setAmountNxc(packages[0].amountNxc + packages[0].bonusNxc);
-      setAmountEgp(packages[0].priceEgp);
+      setAmountEgp(packages[0].priceUsd);
     }
   }, [packages]);
 
   const handleSelectPackage = (pkg: NoxPackage) => {
     setSelectedPkg(pkg);
     setAmountNxc(pkg.amountNxc + pkg.bonusNxc);
-    setAmountEgp(pkg.priceEgp);
+    setAmountEgp(pkg.priceUsd);
   };
 
   const handleSubmitRecharge = async (e: FormEvent) => {
     e.preventDefault();
-    setBanner('كتالوج الباقات جاهز، لكن الشحن المالي متوقف حتى نشر محفظة Supabase ومسار مراجعة التحويلات الآمن.');
-    return;
-    setSubmitting(true);
-    setBanner(null);
-    try {
-      if (session.authMode === 'firebase') {
-        await submitOrangeCashRechargeRequest({
-          user: session.profile,
-          amountNxc,
-          amountEgp,
-          senderPhone,
-          transferReference: transferRef,
-        });
-        await loadWalletAuxiliary();
-      } else {
-        setRequests((prev) => [
-          {
-            id: `req_${Date.now()}`,
-            uid: session.uid,
-            username: session.profile.username,
-            amountNxc,
-            amountEgp,
-            senderPhone,
-            transferReference: transferRef,
-            status: 'pending',
-            createdAt: new Date().toISOString(),
-          },
-          ...prev,
-        ]);
-      }
-      setSenderPhone('');
-      setTransferRef('');
-      setBanner('تم إرسال طلب الشحن بنجاح. لن يُضاف الرصيد إلا بعد مراجعة واعتماد الإدارة للتحويل.');
-    } catch (err) {
-      setBanner(err instanceof Error ? err.message : 'تعذر إرسال طلب الشحن.');
-    } finally {
-      setSubmitting(false);
-    }
+    setBanner('كتالوج الباقات ظاهر بالأسعار المرجعية بالدولار، لكن إضافة الرصيد متوقفة حتى نشر محفظة Supabase ومسار مراجعة الشحن الآمن.');
   };
 
   const handleSubmitPayout = async (e: FormEvent) => {
@@ -425,11 +388,12 @@ export function WalletModule({
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[var(--nox-muted)] mb-1">المبلغ المحوّل (ج.م)</label>
+                  <label className="block text-xs text-[var(--nox-muted)] mb-1">السعر المرجعي (USD)</label>
                   <input
                     type="number"
                     min={1}
                     required
+                    readOnly
                     value={amountEgp}
                     onChange={(e) => setAmountEgp(Number(e.target.value))}
                     className="w-full bg-[var(--nox-bg)] border border-[var(--nox-border)] focus:border-[#E1306C] rounded-2xl px-3 py-2 text-xs text-[var(--nox-text)] font-mono-num outline-none"

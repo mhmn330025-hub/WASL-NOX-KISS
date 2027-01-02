@@ -2444,168 +2444,14 @@ export async function sendGiftAtomic(params: {
   authMode?: 'firebase' | 'local_api';
   token?: string;
 }): Promise<void> {
-  const { sender, recipientUid, recipientName, gift, contextLabel, liveSessionId, authMode, token: passedToken } = params;
-  const idempotencyKey = `gift_${sender.uid}_${recipientUid}_${gift.id}_${Date.now()}`;
-
-  if (authMode === 'local_api') {
-    const res = await fetch('/api/v1/wallet/gift', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${passedToken || ''}`,
-      },
-      body: JSON.stringify({
-        recipientUid,
-        recipientName,
-        giftId: gift.id,
-        giftName: gift.name,
-        amountNxc: gift.priceNxc,
-        contextLabel,
-        idempotencyKey,
-      }),
-    });
-    const data = (await res.json()) as { error?: string };
-    if (!res.ok) {
-      throw new Error(data.error || 'تعذر إرسال الهدية.');
-    }
-    return;
-  }
-
-  // Verify idempotency on server before committing atomic Firestore transaction
-  const token = await getClientAuthToken(passedToken);
-  const idemRes = await fetch('/api/v1/wallet/idempotency-check', {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-    body: JSON.stringify({ idempotencyKey }),
+  if (params.authMode === 'local_api') throw new Error('إرسال الهدايا متاح بعد تسجيل الدخول بحساب Firebase فقط.');
+  await sendGiftSecure({
+    recipientUid: params.recipientUid,
+    giftId: params.gift.id,
+    contextLabel: params.contextLabel,
+    ...(params.liveSessionId ? { liveSessionId: params.liveSessionId } : {}),
+    idempotencyKey: crypto.randomUUID(),
   });
-  if (!idemRes.ok) {
-    throw new Error('تم منع تكرار عملية الإرسال.');
-  }
-
-  try {
-    await runTransaction(db, async (tx) => {
-      const senderWalletRef = doc(db, 'wallets', sender.uid);
-      const senderPubRef = doc(db, 'users_public', sender.uid);
-      const recWalletRef = doc(db, 'wallets', recipientUid);
-      const recPubRef = doc(db, 'users_public', recipientUid);
-
-      const senderSnap = await tx.get(senderWalletRef);
-      const senderPubSnap = await tx.get(senderPubRef);
-      const recSnap = recipientUid !== sender.uid ? await tx.get(recWalletRef) : null;
-      const recPubSnap = recipientUid !== sender.uid ? await tx.get(recPubRef) : null;
-
-      if (!senderSnap.exists()) throw new Error('محفظتك غير مهيأة بعد.');
-      const currentBalance = Number(senderSnap.data().balanceNxc);
-      const currentSpent = Number(senderSnap.data().totalSpentNxc);
-      if (currentBalance < gift.priceNxc) {
-        throw new Error('رصيد NXC غير كافٍ لإرسال هذه الهدية.');
-      }
-
-      tx.update(senderWalletRef, {
-        balanceNxc: currentBalance - gift.priceNxc,
-        totalSpentNxc: currentSpent + gift.priceNxc,
-        updatedAt: serverTimestamp(),
-      });
-
-      if (senderPubSnap.exists()) {
-        const sp = senderPubSnap.data();
-        const vipSpec = getVipSpec(Number(sp.vipTier || 0));
-        const mult = vipSpec?.xpMultiplier || 1;
-        const gainedXp = Math.max(1, Math.round((gift.xpValue || gift.priceNxc) * mult));
-        const nextXp = Number(sp.xp || 0) + gainedXp;
-        const nextSupporterXp = Number(sp.supporterXp || 0) + gift.priceNxc * 2;
-        tx.update(senderPubRef, {
-          giftsSentCount: Number(sp.giftsSentCount || 0) + 1,
-          supporterXp: nextSupporterXp,
-          xp: nextXp,
-          level: Math.max(Number(sp.level || 1), calculateLevelFromProgressXp(nextXp)),
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      const txDebitRef = doc(collection(db, 'wallet_transactions'));
-      tx.set(txDebitRef, {
-        uid: sender.uid,
-        counterpartyUid: recipientUid,
-        type: 'gift_send',
-        amountNxc: gift.priceNxc,
-        direction: 'debit',
-        referenceId: liveSessionId || recipientUid,
-        idempotencyKey,
-        note: `إرسال هدية ${gift.name} إلى ${recipientName} (${contextLabel})`,
-        createdAt: serverTimestamp(),
-      });
-
-      if (recipientUid !== sender.uid && recSnap?.exists()) {
-        const recBal = Number(recSnap.data().balanceNxc);
-        const recEarned = Number(recSnap.data().totalEarnedNxc);
-        const recDiamonds = Number(recSnap.data().earningsDiamonds || 0);
-        tx.update(recWalletRef, {
-          balanceNxc: recBal + gift.priceNxc,
-          totalEarnedNxc: recEarned + gift.priceNxc,
-          earningsDiamonds: recDiamonds + gift.priceNxc * DIAMOND_PER_NXC,
-          updatedAt: serverTimestamp(),
-        });
-
-        if (recPubSnap?.exists()) {
-          const rp = recPubSnap.data();
-          const gainedRecXp = Math.max(1, Math.round((gift.xpValue || gift.priceNxc) * 0.8));
-          const nextRecXp = Number(rp.xp || 0) + gainedRecXp;
-          const nextCharmXp = Number(rp.charmXp || 0) + gift.priceNxc * 3;
-          tx.update(recPubRef, {
-            giftsReceivedCount: Number(rp.giftsReceivedCount || 0) + 1,
-            charmXp: nextCharmXp,
-            xp: nextRecXp,
-            level: Math.max(Number(rp.level || 1), calculateLevelFromProgressXp(nextRecXp)),
-            updatedAt: serverTimestamp(),
-          });
-        }
-
-        const txCreditRef = doc(collection(db, 'wallet_transactions'));
-        tx.set(txCreditRef, {
-          uid: recipientUid,
-          counterpartyUid: sender.uid,
-          type: 'gift_receive',
-          amountNxc: gift.priceNxc,
-          direction: 'credit',
-          referenceId: liveSessionId || sender.uid,
-          idempotencyKey: `${idempotencyKey}_cr`,
-          note: `استلام هدية ${gift.name} من ${sender.displayName}`,
-          createdAt: serverTimestamp(),
-        });
-      }
-
-      if (liveSessionId) {
-        const liveRef = doc(db, 'live_sessions', liveSessionId);
-        tx.update(liveRef, {
-          totalGiftsNxc: increment(gift.priceNxc),
-        });
-      }
-    });
-
-    if (recipientUid !== sender.uid) {
-      await addDoc(collection(db, 'notifications'), {
-        recipientUid,
-        actorUid: sender.uid,
-        actorName: sender.displayName,
-        type: 'gift',
-        title: `وصلتك هدية ${gift.name}`,
-        body: `أرسل لك ${sender.displayName} هدية بقيمة ${gift.priceNxc} NXC.`,
-        targetModule: liveSessionId ? 'live' : 'wallet',
-        targetId: liveSessionId || sender.uid,
-        read: false,
-        createdAt: serverTimestamp(),
-      });
-    }
-  } catch (err) {
-    if (err instanceof Error && (err.message.includes('رصيد') || err.message.includes('تكرار'))) {
-      throw err;
-    }
-    handleFirestoreError(err, OperationType.WRITE, 'wallets/gift_transaction');
-  }
 }
 
 export async function submitOrangeCashRechargeRequest(params: {
@@ -3728,20 +3574,25 @@ export async function adminSaveSystemSettings(
 
 // Monetized avatar/VIP actions remain deliberately fail-closed until their
 // trusted callable endpoints and transaction tests are implemented.
-export async function equipAvatarFrame(_session: NoxSessionUser, _frameId: string): Promise<void> {
-  throw new Error('تفعيل الإطارات متوقف مؤقتاً لحين اكتمال المعالجة الخادمية الآمنة.');
+export async function equipAvatarFrame(session: NoxSessionUser, frameId: string): Promise<void> {
+  if (session.authMode === 'local_api') throw new Error('تفعيل الإطار يتطلب حساب Firebase.');
+  await equipAvatarFrameSecure(frameId);
 }
 
 export async function purchaseAvatarFrameAtomic(
-  _session: NoxSessionUser,
-  _frameId: string,
+  session: NoxSessionUser,
+  frameId: string,
 ): Promise<{ ownedFrames: KissFrameStyle[]; activeFrame: KissFrameStyle }> {
-  throw new Error('شراء الإطارات متوقف مؤقتاً لحين اكتمال المعالجة الخادمية الآمنة.');
+  if (session.authMode === 'local_api') throw new Error('شراء الإطار يتطلب حساب Firebase.');
+  const result = await purchaseAvatarFrameSecure(frameId);
+  return { ownedFrames: result.ownedFrames as KissFrameStyle[], activeFrame: result.activeFrame as KissFrameStyle };
 }
 
 export async function upgradeVipTierAtomic(
-  _session: NoxSessionUser,
-  _tier: number,
+  session: NoxSessionUser,
+  tier: number,
 ): Promise<{ vipTier: number; ownedFrames: KissFrameStyle[]; activeFrame: KissFrameStyle }> {
-  throw new Error('ترقية VIP متوقفة مؤقتاً لحين اكتمال المعالجة الخادمية الآمنة.');
+  if (session.authMode === 'local_api') throw new Error('ترقية VIP تتطلب حساب Firebase.');
+  const result = await upgradeVipTierSecure(tier);
+  return { vipTier: result.vipTier, ownedFrames: result.ownedFrames as KissFrameStyle[], activeFrame: result.activeFrame as KissFrameStyle };
 }

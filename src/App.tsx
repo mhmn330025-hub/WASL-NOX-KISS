@@ -90,7 +90,7 @@ const DEFAULT_SETTINGS: NoxSystemSettings = {
   id: 'global',
   orangeCashNumber: '',
   orangeCashInstructions:
-    'قم بتحويل قيمة الباقة إلى رقم Orange Cash المعتمد ثم أدخل رقم هاتفك والرقم المرجعي للتحويل.',
+    'قم بتحويل قيمة الباقة إلى رقم Vodafone Cash المعتمد ثم أدخل رقم هاتفك والرقم المرجعي للتحويل.',
   liveEnabled: true,
   gamesMaxRooms: 100,
   gamesMaxPlayersPerRoom: 10,

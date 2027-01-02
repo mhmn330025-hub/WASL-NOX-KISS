@@ -637,7 +637,7 @@ interface KissRoom {
 }
 
 const MAX_KISS_ROOMS = 100;
-const MAX_PLAYERS_PER_ROOM = 10;
+const MAX_PLAYERS_PER_ROOM = 12;
 const kissRooms = new Map<string, KissRoom>();
 
 function serializeKissRoom(room: KissRoom) {
@@ -682,16 +682,10 @@ function serializeKissRoom(room: KissRoom) {
 }
 
 const BOTTLE_PERIMETER_SLOTS: { col: number; row: number }[] = [
-  { col: 1, row: 1 },
-  { col: 2, row: 1 },
-  { col: 3, row: 1 },
-  { col: 4, row: 1 },
-  { col: 4, row: 2 },
-  { col: 4, row: 3 },
-  { col: 4, row: 4 },
-  { col: 3, row: 4 },
-  { col: 2, row: 4 },
-  { col: 1, row: 4 },
+  { col: 2, row: 1 }, { col: 3, row: 1 }, { col: 4, row: 1 },
+  { col: 5, row: 2 }, { col: 5, row: 3 }, { col: 5, row: 4 },
+  { col: 4, row: 5 }, { col: 3, row: 5 }, { col: 2, row: 5 },
+  { col: 1, row: 4 }, { col: 1, row: 3 }, { col: 1, row: 2 },
 ];
 
 function getBottleSlotAngleDeg(slotIdx: number): number {
@@ -4967,7 +4961,7 @@ wss.on('connection', (ws) => {
         const targetSlotIdx = Math.max(0, sortedSeats.findIndex((p) => p.uid === pair.target.uid));
         const slotAngle = getBottleSlotAngleDeg(targetSlotIdx);
         room.targetAngleDeg = Math.ceil((room.targetAngleDeg + 1) / 360) * 360 + 1440 + slotAngle;
-        const challengePrompt = CHALLENGE_PROMPTS[crypto.randomInt(0, CHALLENGE_PROMPTS.length)];
+        const challengePrompt = undefined;
         room.activePair = {
           actorUid: pair.actor.uid,
           targetUid: pair.target.uid,
@@ -5351,62 +5345,6 @@ wss.on('connection', (ws) => {
             client.ws.send(JSON.stringify({ event: 'kiss:gift_burst', roomId: room.id, giftEvent: giftEvt }));
           }
         }
-      } else if (action === 'draw_challenge') {
-        const reqKind = msg.kind === 'truth' || msg.kind === 'dare' ? msg.kind : undefined;
-        const pool = reqKind
-          ? PARTY_CHALLENGES_DECK.filter((c) => c.kind === reqKind)
-          : PARTY_CHALLENGES_DECK;
-        const picked = pool[crypto.randomInt(0, pool.length)];
-        const targetUid =
-          room.activePair?.targetUid ||
-          room.activeTurnUid ||
-          player.uid;
-        const targetPlayer = room.players.get(targetUid) || player;
-        const targetLabel = targetPlayer.hiddenIdentity
-          ? `لاعب #${targetPlayer.seat}`
-          : targetPlayer.displayName;
-        room.partyChallenge = {
-          id: crypto.randomUUID(),
-          kind: picked.kind,
-          prompt: picked.prompt,
-          assignedUid: targetPlayer.uid,
-          assignedName: targetLabel,
-          completed: false,
-          updatedAt: new Date().toISOString(),
-        };
-        const kindLabel = picked.kind === 'truth' ? 'صراحة 🎭' : 'تحدي 🔥';
-        const text = `🃏 بطاقة ${kindLabel} موجهة إلى ${targetLabel}: "${picked.prompt}"`;
-        room.eventsLog.push({ id: crypto.randomUUID(), text, createdAt: new Date().toISOString() });
-        room.roomChat.push({
-          id: crypto.randomUUID(),
-          uid: 'system-host',
-          senderName: 'بطاقة الحفلة 🃏',
-          senderLevel: 99,
-          msgType: 'system',
-          text,
-          createdAt: new Date().toISOString(),
-        });
-      } else if (action === 'complete_challenge' && room.partyChallenge && !room.partyChallenge.completed) {
-        room.partyChallenge.completed = true;
-        room.partyChallenge.updatedAt = new Date().toISOString();
-        const finisher =
-          (room.partyChallenge.assignedUid && room.players.get(room.partyChallenge.assignedUid)) || player;
-        finisher.score += 15;
-        const finisherLabel = finisher.hiddenIdentity ? `لاعب #${finisher.seat}` : finisher.displayName;
-        const text = `✅ أنجز ${finisherLabel} بطاقة الصراحة والتحدي وحصل على +15 نقطة غرفة!`;
-        room.eventsLog.push({ id: crypto.randomUUID(), text, createdAt: new Date().toISOString() });
-        room.roomChat.push({
-          id: crypto.randomUUID(),
-          uid: finisher.uid,
-          senderName: finisherLabel,
-          senderLevel: finisher.level,
-          senderAvatar: finisher.hiddenIdentity ? undefined : finisher.avatarUrl,
-          msgType: 'system',
-          text,
-          createdAt: new Date().toISOString(),
-        });
-      } else if (action === 'clear_challenge') {
-        room.partyChallenge = null;
       } else if (action === 'start_round' && isHost) {
         room.status = 'playing';
         room.roundNumber += 1;

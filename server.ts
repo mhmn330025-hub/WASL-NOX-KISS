@@ -8,7 +8,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI } from '@google/genai';
 import { getPostgresReadinessStatus } from './server/integrations/postgres';
 import { verifyFirebaseIdToken } from './server/auth/firebaseIdToken';
-import { ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions, sendNoxGift, getNoxGiftCatalog } from './server/integrations/supabaseWallet';
+import { ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions, sendNoxGift, getNoxGiftCatalog, getNoxRechargePackages, createNoxRechargeRequest, getNoxRechargeRequests, reviewNoxRechargeRequest } from './server/integrations/supabaseWallet';
 
 dotenv.config();
 
@@ -3659,6 +3659,79 @@ app.post('/api/v1/nxc-wallet/gifts/send', async (req: Request, res: Response) =>
     // Includes unprovisioned schema, unknown/inactive catalog entries, and insufficient balance.
     // Never substitute the old Firestore or process-memory wallet.
     res.status(503).json({ error: 'إرسال الهدايا غير متاح حتى اكتمال تجهيز محفظة NXC الأساسية.' });
+  }
+});
+
+
+app.get('/api/v1/nxc-wallet/recharge/packages', async (_req: Request, res: Response) => {
+  try {
+    const packages = await getNoxRechargePackages();
+    res.status(200).json({ ok: true, packages });
+  } catch {
+    res.status(503).json({ error: 'باقات الشحن غير متاحة حالياً من خادم المحفظة.' });
+  }
+});
+
+app.post('/api/v1/nxc-wallet/recharge/requests', async (req: Request, res: Response) => {
+  const uid = await getVerifiedFirebaseUid(req);
+  if (!uid) { res.status(401).json({ error: 'جلسة Firebase غير صالحة.' }); return; }
+  const { packageId, currencyCode, localAmount, senderPhone, transferReference, idempotencyKey } = req.body ?? {};
+  if (typeof packageId !== 'string' || typeof currencyCode !== 'string' ||
+      typeof localAmount !== 'number' || typeof senderPhone !== 'string' ||
+      typeof transferReference !== 'string' || typeof idempotencyKey !== 'string') {
+    res.status(400).json({ error: 'بيانات طلب الشحن غير مكتملة.' }); return;
+  }
+  if (!checkRateLimit(`nxc-recharge:${uid}`, 5, 60_000)) {
+    res.status(429).json({ error: 'طلبات الشحن كثيرة. حاول بعد قليل.' }); return;
+  }
+  try {
+    const result = await createNoxRechargeRequest(uid, {
+      packageId, currencyCode, localAmount, senderPhone, transferReference, idempotencyKey,
+    });
+    res.status(201).json({ ok: true, ...result });
+  } catch {
+    res.status(400).json({ error: 'تعذر تسجيل طلب الشحن. راجع الباقة ورقم التحويل وتأكد من عدم إرسال المرجع مسبقاً.' });
+  }
+});
+
+app.get('/api/v1/nxc-wallet/recharge/requests', async (req: Request, res: Response) => {
+  const uid = await getVerifiedFirebaseUid(req);
+  if (!uid) { res.status(401).json({ error: 'جلسة Firebase غير صالحة.' }); return; }
+  try {
+    const requests = await getNoxRechargeRequests(uid, false, 30);
+    res.status(200).json({ ok: true, requests });
+  } catch {
+    res.status(503).json({ error: 'سجل طلبات الشحن غير متاح حالياً.' });
+  }
+});
+
+app.get('/api/v1/nxc-wallet/admin/recharge/requests', async (req: Request, res: Response) => {
+  const admin = await verifyAdminRequest(req);
+  if (!admin.ok || !admin.uid) { res.status(403).json({ error: 'صلاحية الإدارة المالية مطلوبة.' }); return; }
+  try {
+    const requests = await getNoxRechargeRequests(admin.uid, true, 100);
+    res.status(200).json({ ok: true, requests });
+  } catch {
+    res.status(503).json({ error: 'طلبات الشحن غير متاحة حالياً.' });
+  }
+});
+
+app.post('/api/v1/nxc-wallet/admin/recharge/review', async (req: Request, res: Response) => {
+  const admin = await verifyAdminRequest(req);
+  if (!admin.ok || !admin.uid) { res.status(403).json({ error: 'صلاحية الإدارة المالية مطلوبة.' }); return; }
+  const { requestId, decision, note } = req.body ?? {};
+  if (typeof requestId !== 'string' || (decision !== 'approve' && decision !== 'reject') ||
+      (note !== undefined && typeof note !== 'string')) {
+    res.status(400).json({ error: 'بيانات مراجعة الشحن غير صالحة.' }); return;
+  }
+  if (!checkRateLimit(`nxc-recharge-review:${admin.uid}`, 30, 60_000)) {
+    res.status(429).json({ error: 'طلبات المراجعة كثيرة. حاول بعد قليل.' }); return;
+  }
+  try {
+    const result = await reviewNoxRechargeRequest(requestId, decision, admin.uid, note);
+    res.status(200).json({ ok: true, review: result });
+  } catch {
+    res.status(409).json({ error: 'تعذرت مراجعة الطلب؛ ربما تمت مراجعته بالفعل أو لم يعد متاحاً.' });
   }
 });
 

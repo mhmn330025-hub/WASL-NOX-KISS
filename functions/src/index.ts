@@ -267,7 +267,9 @@ export const submitCreatorPayout = onCall(
       ]);
       if (existing.exists) {
         const prior = existing.data()!;
-        if (prior.uid !== uid) throw new HttpsError('already-exists', 'مفتاح العملية مستخدم.');
+        if (prior.uid !== uid || prior.diamondsRequested !== diamondsNumber || prior.method !== method || prior.destination !== destination) {
+          throw new HttpsError('already-exists', 'مفتاح العملية مستخدم لطلب مختلف.');
+        }
         return { requestId, status: prior.status, duplicate: true };
       }
       if (!walletSnap.exists) throw new HttpsError('failed-precondition', 'المحفظة غير موجودة.');
@@ -289,6 +291,12 @@ export const submitCreatorPayout = onCall(
         uid, username, ...(displayName ? { displayName } : {}),
         diamondsRequested: diamondsNumber, amountNxc, amountEgp,
         method, destination, status: 'pending', createdAt: now,
+      });
+      transaction.create(firestore.collection('diamond_transactions').doc(requestId + '_reserve'), {
+        uid, type: 'creator_payout_reserve', amountDiamonds: diamondsNumber,
+        direction: 'debit', referenceId: requestId,
+        idempotencyKey: 'creator_payout_reserve:' + requestId,
+        createdAt: now,
       });
       return { requestId, status: 'pending', duplicate: false };
     });
@@ -338,19 +346,25 @@ export const reviewCreatorPayout = onCall(
           withdrawnNxc: withdrawn - item.amountNxc,
           updatedAt: now,
         });
+        transaction.create(firestore.collection('diamond_transactions').doc(requestId + '_refund'), {
+          uid: item.uid, type: 'creator_payout_refund', amountDiamonds: item.diamondsRequested,
+          direction: 'credit', referenceId: requestId,
+          idempotencyKey: 'creator_payout_refund:' + requestId,
+          createdAt: now,
+        });
       }
       transaction.update(reqRef, {
         status: nextStatus, reviewedBy: adminUid,
         reviewNote: note || (nextStatus === 'rejected' ? 'تم رفض الطلب وإرجاع الماسات' : 'تمت المراجعة المالية'),
         reviewedAt: now,
       });
-      const auditRef = firestore.collection('admin_audit_logs').doc('payout_' + requestId);
+      const auditRef = firestore.collection('admin_audit_logs').doc('payout_' + requestId + '_' + String(nextStatus));
       transaction.set(auditRef, {
         adminUid, action: 'PAYOUT_' + String(nextStatus).toUpperCase(),
         targetType: 'payout_requests', targetId: requestId,
         details: 'مراجعة طلب سحب أرباح المبدع', createdAt: now,
       }, { merge: true });
-      const notificationRef = firestore.collection('notifications').doc('payout_' + requestId);
+      const notificationRef = firestore.collection('notifications').doc('payout_' + requestId + '_' + String(nextStatus));
       transaction.set(notificationRef, {
         recipientUid: item.uid, actorUid: adminUid, actorName: 'إدارة أرباح NOX',
         type: 'admin',

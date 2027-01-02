@@ -257,6 +257,13 @@ export function StoreModule({
   const handleCheckout = async (e: FormEvent) => {
     e.preventDefault();
     if (cart.length === 0 || checkingOut) return;
+    // Both NXC and cash-on-delivery orders remain unavailable until the
+    // order workflow is backed by the canonical server-side data store.
+    setBanner({
+      type: 'err',
+      text: 'الشراء من المتجر متوقف مؤقتًا لحين اكتمال ربط الطلبات الآمن. لم يتم خصم أي NXC ولم يتم إنشاء طلب.',
+    });
+    return;
     if (paymentMethod === 'nxc' && walletBalanceNxc < cartTotalNxc) {
       setBanner({
         type: 'err',

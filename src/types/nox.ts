@@ -21,6 +21,7 @@ export type NoxModuleKey =
   | 'chat'
   | 'live'
   | 'kiss'
+  | 'random-video'
   | 'store'
   | 'wallet'
   | 'profile'

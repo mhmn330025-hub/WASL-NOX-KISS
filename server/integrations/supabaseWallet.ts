@@ -369,7 +369,7 @@ export async function getNoxRechargeRequests(
 export async function reviewNoxRechargeRequest(
   requestId:string,decision:'approve'|'reject',verifiedAdminFirebaseUid:string,note?:string,
   env:Record<string,string|undefined>=process.env,options:SupabaseWalletFetchOptions={}
-):Promise<{ok:true;duplicate:boolean;status:'approved'|'rejected';requestId:string;creditedNxc?:number}> {
+):Promise<{ok:true;duplicate:boolean;status:'approved'|'rejected';requestId:string;creditedNxc?:number;firstRechargeBonusNxc?:number}> {
   validateUid(verifiedAdminFirebaseUid);
   if(!/^[0-9a-f-]{36}$/i.test(requestId)||(note!==undefined&&note.length>500))
     throw new Error('Recharge review is invalid');
@@ -380,7 +380,8 @@ export async function reviewNoxRechargeRequest(
   const v=result as Record<string,unknown>;
   if(v.ok!==true||typeof v.duplicate!=='boolean'||v.requestId!==requestId||
      (v.status!=='approved'&&v.status!=='rejected')||
-     (v.creditedNxc!==undefined&&!Number.isSafeInteger(v.creditedNxc)))
+     (v.creditedNxc!==undefined&&(!Number.isSafeInteger(v.creditedNxc)||(v.creditedNxc as number)<0))||
+     (v.firstRechargeBonusNxc!==undefined&&(!Number.isSafeInteger(v.firstRechargeBonusNxc)||(v.firstRechargeBonusNxc as number)<0)))
     throw new Error('Invalid recharge review response');
-  return v as {ok:true;duplicate:boolean;status:'approved'|'rejected';requestId:string;creditedNxc?:number};
+  return v as {ok:true;duplicate:boolean;status:'approved'|'rejected';requestId:string;creditedNxc?:number;firstRechargeBonusNxc?:number};
 }

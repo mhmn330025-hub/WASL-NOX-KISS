@@ -56,7 +56,8 @@ jobs:
             database/migrations/003_nox_core_wallet_history.sql \
             database/migrations/004_nox_atomic_gifts.sql \
             database/migrations/005_nox_fifty_gifts.sql \
-            database/migrations/006_nox_core_recharge_workflow.sql; do
+            database/migrations/006_nox_core_recharge_workflow.sql \
+            database/migrations/007_nox_core_payment_settings.sql; do
             echo "Applying $migration"
             psql -v ON_ERROR_STOP=1 -f "$migration"
           done

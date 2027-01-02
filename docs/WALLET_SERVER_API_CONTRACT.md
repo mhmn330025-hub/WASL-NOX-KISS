@@ -69,3 +69,14 @@ The endpoint names are proposed and must not be represented as available until i
 ## Current implementation status
 
 The repository currently has token-verification code and pure NXC arithmetic helpers, but no privileged Firestore Admin adapter. The endpoints above are not implemented. The Firebase client mutations and local in-memory financial routes remain migration work. No balances, live rules, or production services were changed.
+
+## Existing PostgreSQL schema review (2027-01-02)
+
+The checked-in `database/migrations/001_initial_schema.sql` is preparation-only and is not evidence of a deployed or connected database. Its wallet section has unresolved contract mismatches that must be addressed in a separately reviewed migration before it can back this API:
+
+- `wallets.balance_nxc` and `total_earned_nxc` default to 100. This conflicts with the current application decision to show an unavailable balance rather than synthesize a 100 NXC starting balance. A future schema must not grant funds through a database default; any welcome grant must be an explicit, uniquely keyed ledger-backed operation.
+- `wallet_transactions.type` currently permits only `welcome_bonus`, `recharge`, `gift_send`, `gift_receive`, `game_reward`, and `admin_adjust`. It does not cover the proposed paid-video, frame, VIP, payout reservation/refund, or other ledger event types.
+- `idempotency_key` is globally unique, but the API contract scopes idempotency by verified UID and operation. The implementation must choose and document one canonical key format/index and store a normalized request hash plus replayable result; it must not assume the current column alone satisfies the contract.
+- The schema has no complete wallet payout/diamond reservation model in this migration excerpt, and no implemented database driver or tested connection adapter is present in the server integration module.
+
+These are findings only. This commit does not edit SQL migrations, connect a database, alter balances, deploy services, or change live Firestore rules. Do not use this preparatory schema as a wallet backend until a reviewed forward migration and concurrency-tested adapter exist.

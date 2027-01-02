@@ -30,8 +30,15 @@ export const ensureWelcomeWallet = onCall(
 
       if (grantSnapshot.exists) {
         const grant = grantSnapshot.data();
-        if (grant?.uid !== uid || grant?.amountNxc !== WELCOME_BONUS_NXC || grant?.ledgerId !== ledgerId) {
-          throw new HttpsError('failed-precondition', 'سجل منحة الترحيب غير متطابق ويحتاج مراجعة.');
+        const wallet = walletSnapshot.data();
+        const ledger = ledgerSnapshot.data();
+        if (grant?.uid !== uid || grant?.amountNxc !== WELCOME_BONUS_NXC || grant?.ledgerId !== ledgerId ||
+            !walletSnapshot.exists || !ledgerSnapshot.exists ||
+            wallet?.uid !== uid || !Number.isSafeInteger(wallet?.balanceNxc) || wallet.balanceNxc < 0 ||
+            ledger?.uid !== uid || ledger?.type !== 'welcome_bonus' ||
+            ledger?.amountNxc !== WELCOME_BONUS_NXC || ledger?.direction !== 'credit' ||
+            ledger?.idempotencyKey !== `welcome_bonus:${uid}`) {
+          throw new HttpsError('failed-precondition', 'سجل منحة الترحيب أو المحفظة غير متطابق؛ يلزم فحص آمن قبل المتابعة.');
         }
         return { granted: false, amountNxc: WELCOME_BONUS_NXC, status: 'already_granted' };
       }

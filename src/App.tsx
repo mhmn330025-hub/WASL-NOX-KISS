@@ -1024,7 +1024,7 @@ function NoxShell() {
             onClick={() => navigateModule('wallet')}
             className="px-3 py-1.5 rounded-full bg-[var(--nox-surface)] border border-[#E1306C]/35 text-xs font-mono-num font-bold text-[#E1306C] hover:bg-[#E1306C]/10 cursor-pointer whitespace-nowrap"
           >
-            {wallet?.balanceNxc ?? 100} NXC
+            {wallet ? `${wallet.balanceNxc} NXC` : '— NXC'}
           </button>
 
           <button
@@ -1281,7 +1281,7 @@ function NoxShell() {
           {activeModule === 'store' && (
             <StoreModule
               session={session}
-              walletBalanceNxc={wallet?.balanceNxc ?? 100}
+              walletBalanceNxc={wallet?.balanceNxc ?? 0}
               onRefreshWallet={() => loadWorkspaceData(session)}
               onNavigateWallet={() => navigateModule('wallet')}
               onNavigateAdmin={session.isAdmin ? () => navigateModule('admin') : undefined}

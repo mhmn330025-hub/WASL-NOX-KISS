@@ -1043,8 +1043,8 @@ service cloud.firestore {
 
     // Wallets
     match /wallets/{userId} {
-      allow get: if isValidId(userId) && (isSelf(userId) || isAdmin());
-      allow list: if isAdmin();
+      // Supabase is the only wallet read/write source; block all client access to legacy Firestore wallets.
+      allow get, list: if false;
       // Wallets must be provisioned by a trusted server-side process only.
       allow create: if false;
       // All balance and wallet mutations are server-owned; Admin SDK bypasses these client rules.
@@ -1062,8 +1062,8 @@ service cloud.firestore {
 
     // Wallet Transactions (Immutable Ledger)
     match /wallet_transactions/{txId} {
-      allow get: if isValidId(txId) && isSignedIn() && (existing().uid == request.auth.uid || existing().counterpartyUid == request.auth.uid || isAdmin());
-      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      // The canonical transaction ledger is in Supabase; block legacy Firestore ledger reads.
+      allow get, list: if false;
       // Immutable ledger entries are written only by trusted server-side services.
       allow create: if false;
       allow update, delete: if false;

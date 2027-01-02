@@ -5279,6 +5279,9 @@ wss.on('connection', (ws) => {
         }
         room.pkBattle = createEmptyKissPkBattle();
       } else if (action === 'send_gift_event') {
+        // Client-supplied gift events are not proof of a settled NXC debit.
+        // Keep broadcasts disabled until the canonical Supabase gift RPC exists.
+        return;
         const giftName = String(msg.giftName || 'هدية نوكس').slice(0, 60);
         const amountNxc = Number(msg.amountNxc || 0);
         const targetName = String(msg.targetName || room.hostName).slice(0, 60);
@@ -5595,6 +5598,9 @@ wss.on('connection', (ws) => {
     }
 
     if (type === 'live:gift_burst' && meta.liveSessionId && meta.uid) {
+      // Client-supplied gift bursts cannot mutate financial totals or leaderboards.
+      // A future server-confirmed Supabase gift transaction will publish these events.
+      return;
       const room = liveRoomsMap.get(meta.liveSessionId);
       const giftName = String(msg.giftName || 'هدية البرق').slice(0, 60);
       const iconKey = String(msg.iconKey || 'gift').slice(0, 40);

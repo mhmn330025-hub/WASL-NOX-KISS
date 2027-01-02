@@ -36,6 +36,7 @@ import {
   upgradeVipTierSecure,
   unlockPaidNoxVideoSecure,
   purchaseNoxStoreProductSecure,
+  updateNoxStoreOrderStatusSecure,
   claimNoxDailyCheckinSecure,
   getNoxDailyRewardsStateSecure,
   ensureFirestoreOnline,
@@ -3030,23 +3031,11 @@ export async function updateStoreOrderStatus(
   status: NoxStoreOrderStatus,
   trackingNote?: string,
 ): Promise<void> {
-  if (session.authMode === 'local_api') {
-    const token = await getClientAuthToken(session.token);
-    const res = await fetch(`/api/v1/store/orders/${orderId}`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({ status, trackingNote }),
-    });
-    if (!res.ok) throw new Error('تعذر تحديث حالة الطلب.');
-    return;
-  }
-  await updateDoc(doc(db, 'store_orders', orderId), {
+  if (session.authMode === 'local_api') throw new Error('تحديث الطلبات يتطلب حساب Firebase.');
+  await updateNoxStoreOrderStatusSecure({
+    orderId,
     status,
     ...(trackingNote ? { trackingNote: trackingNote.trim().slice(0, 240) } : {}),
-    updatedAt: serverTimestamp(),
   });
 }
 

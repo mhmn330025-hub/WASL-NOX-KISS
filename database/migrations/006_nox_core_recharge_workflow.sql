@@ -220,7 +220,12 @@ BEGIN
   IF v_request.status<>'pending' THEN
     IF (p_decision='approve' AND v_request.status='approved')
        OR (p_decision='reject' AND v_request.status='rejected') THEN
-      RETURN jsonb_build_object('ok',true,'duplicate',true,'status',v_request.status,'requestId',v_request.id);
+      RETURN jsonb_build_object(
+        'ok',true,'duplicate',true,'status',v_request.status,
+        'requestId',v_request.id,
+        'creditedNxc',CASE WHEN v_request.status='approved' THEN v_request.total_nxc ELSE NULL END,
+        'firstRechargeBonusNxc',CASE WHEN v_request.status='approved' THEN v_request.first_recharge_bonus_nxc ELSE NULL END
+      );
     END IF;
     RAISE EXCEPTION 'recharge_already_reviewed' USING ERRCODE='23514';
   END IF;

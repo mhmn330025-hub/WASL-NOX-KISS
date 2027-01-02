@@ -385,3 +385,50 @@ export async function reviewNoxRechargeRequest(
     throw new Error('Invalid recharge review response');
   return v as {ok:true;duplicate:boolean;status:'approved'|'rejected';requestId:string;creditedNxc?:number;firstRechargeBonusNxc?:number};
 }
+
+export interface NoxPaymentSettings {
+  method: 'vodafone_cash';
+  destinationNumber: string;
+  instructions: string;
+  updatedAt: string;
+}
+
+function validNoxPaymentSettings(value: unknown): NoxPaymentSettings {
+  if (!value || typeof value !== 'object') throw new Error('Invalid payment settings response');
+  const v = value as Record<string, unknown>;
+  if (v.method !== 'vodafone_cash' || typeof v.destinationNumber !== 'string' ||
+      typeof v.instructions !== 'string' || typeof v.updatedAt !== 'string' ||
+      v.destinationNumber.length > 30 || v.instructions.length > 600) {
+    throw new Error('Supabase returned invalid payment settings');
+  }
+  return v as unknown as NoxPaymentSettings;
+}
+
+export async function getNoxPaymentSettings(
+  env: Record<string, string | undefined> = process.env,
+  options: SupabaseWalletFetchOptions = {},
+): Promise<NoxPaymentSettings> {
+  const result = await callRpc<unknown>('nox_get_payment_settings', {}, env, options);
+  return validNoxPaymentSettings(result);
+}
+
+export async function setNoxPaymentSettings(
+  adminFirebaseUid: string,
+  destinationNumber: string,
+  instructions?: string,
+  env: Record<string, string | undefined> = process.env,
+  options: SupabaseWalletFetchOptions = {},
+): Promise<NoxPaymentSettings> {
+  if (!adminFirebaseUid.trim() || adminFirebaseUid.length > 128 ||
+      typeof destinationNumber !== 'string' || destinationNumber.length > 30 ||
+      (destinationNumber.trim() !== '' && !/^[0-9+() -]{8,30}$/.test(destinationNumber.trim())) ||
+      (instructions !== undefined && (typeof instructions !== 'string' || instructions.length > 600))) {
+    throw new Error('Payment settings are invalid');
+  }
+  const result = await callRpc<unknown>('nox_admin_set_payment_settings', {
+    p_admin_firebase_uid: adminFirebaseUid,
+    p_destination_number: destinationNumber.trim(),
+    p_instructions: instructions ?? null,
+  }, env, options);
+  return validNoxPaymentSettings(result);
+}

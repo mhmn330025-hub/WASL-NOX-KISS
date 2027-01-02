@@ -188,6 +188,35 @@ test('recharge request adapter rejects invalid amounts and transfer references',
   },env,{fetcher:mockFetch({}).fetcher}));
 });
 
+
+test('recharge review adapter accepts idempotent approved retries with original credit details', async () => {
+  const { reviewNoxRechargeRequest } = await import('../server/integrations/supabaseWallet.js');
+  const requestId='123e4567-e89b-42d3-a456-426614174000';
+  const mock=mockFetch({
+    ok:true,duplicate:true,status:'approved',requestId,
+    creditedNxc:88000,firstRechargeBonusNxc:40000,
+  });
+  const result=await reviewNoxRechargeRequest(
+    requestId,'approve','admin-firebase-uid',undefined,env,{fetcher:mock.fetcher}
+  );
+  assert.equal(result.duplicate,true);
+  assert.equal(result.creditedNxc,88000);
+  assert.equal(result.firstRechargeBonusNxc,40000);
+});
+
+test('recharge review adapter accepts rejected retries without fabricated credit fields', async () => {
+  const { reviewNoxRechargeRequest } = await import('../server/integrations/supabaseWallet.js');
+  const requestId='123e4567-e89b-42d3-a456-426614174000';
+  const mock=mockFetch({ok:true,duplicate:true,status:'rejected',requestId});
+  const result=await reviewNoxRechargeRequest(
+    requestId,'reject','admin-firebase-uid',undefined,env,{fetcher:mock.fetcher}
+  );
+  assert.equal(result.duplicate,true);
+  assert.equal(result.status,'rejected');
+  assert.equal(result.creditedNxc,undefined);
+  assert.equal(result.firstRechargeBonusNxc,undefined);
+});
+
 test('recharge review adapter calls the privileged atomic review RPC', async () => {
   const { reviewNoxRechargeRequest } = await import('../server/integrations/supabaseWallet.js');
   const mock=mockFetch({ok:true,duplicate:false,status:'approved',requestId:'123e4567-e89b-42d3-a456-426614174000',creditedNxc:63000,firstRechargeBonusNxc:30000});

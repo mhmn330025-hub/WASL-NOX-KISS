@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions, getNoxPaymentSettings, setNoxPaymentSettings } from '../server/integrations/supabaseWallet.js';
+import { SupabaseWalletHttpError, ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions, getNoxPaymentSettings, setNoxPaymentSettings } from '../server/integrations/supabaseWallet.js';
 
 const env = {
   SUPABASE_URL: 'https://example.supabase.co',
@@ -61,6 +61,15 @@ test('wallet adapter does not leak provider error bodies', async () => {
   await assert.rejects(
     () => getNoxWallet('firebase-uid-2', env, { fetcher: mock.fetcher }),
     (error: unknown) => error instanceof Error && !error.message.includes('sensitive'),
+  );
+});
+
+test('wallet adapter preserves provider status without exposing its response body', async () => {
+  const mock = mockFetch({ error: 'sensitive constraint detail' }, 409);
+  await assert.rejects(
+    () => getNoxWallet('firebase-uid-2', env, { fetcher: mock.fetcher }),
+    (error: unknown) => error instanceof SupabaseWalletHttpError &&
+      error.status === 409 && !error.message.includes('sensitive'),
   );
 });
 

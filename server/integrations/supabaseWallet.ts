@@ -121,9 +121,14 @@ export async function getNoxWallet(
   };
 }
 
+export type NoxWalletTransactionType =
+  | 'welcome_bonus' | 'recharge' | 'gift_send' | 'gift_receive' | 'game_reward'
+  | 'frame_purchase' | 'vip_purchase' | 'video_unlock' | 'store_purchase'
+  | 'payout_reserve' | 'payout_refund' | 'admin_adjust';
+
 export interface NoxWalletTransactionSnapshot {
   id: string;
-  type: string;
+  type: NoxWalletTransactionType;
   amountNxc: number;
   direction: 'credit' | 'debit';
   referenceId?: string | null;
@@ -152,7 +157,12 @@ export async function getNoxWalletTransactions(
   return result.map((row): NoxWalletTransactionSnapshot => {
     if (!row || typeof row !== 'object') throw new Error('Supabase returned an invalid wallet transaction');
     const value = row as Record<string, unknown>;
-    if (typeof value.id !== 'string' || typeof value.type !== 'string' ||
+    const allowedTypes: readonly string[] = [
+      'welcome_bonus', 'recharge', 'gift_send', 'gift_receive', 'game_reward',
+      'frame_purchase', 'vip_purchase', 'video_unlock', 'store_purchase',
+      'payout_reserve', 'payout_refund', 'admin_adjust',
+    ];
+    if (typeof value.id !== 'string' || typeof value.type !== 'string' || !allowedTypes.includes(value.type) ||
         !Number.isSafeInteger(value.amountNxc) || (value.amountNxc as number) <= 0 ||
         (value.direction !== 'credit' && value.direction !== 'debit') ||
         typeof value.idempotencyKey !== 'string' || typeof value.createdAt !== 'string' ||
@@ -162,7 +172,7 @@ export async function getNoxWalletTransactions(
     }
     return {
       id: value.id,
-      type: value.type,
+      type: value.type as NoxWalletTransactionType,
       amountNxc: value.amountNxc as number,
       direction: value.direction,
       referenceId: value.referenceId as string | null | undefined,

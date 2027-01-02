@@ -125,3 +125,20 @@ test('reward UI responses never synthesize or increment the canonical wallet bal
   assert.match(block, /loadWorkspaceData\(session\)/);
   assert.match(block, /Supabase is the only source of truth/);
 });
+
+test('legacy in-memory reward and store mutation routes are blocked before their handlers', async () => {
+  const source = await read('server.ts');
+  const guard = source.indexOf('const rejectPendingNxcMutation =');
+  const rewardGuard = source.indexOf("app.post('/api/v1/rewards/claim', rejectPendingNxcMutation)");
+  const rewardHandler = source.indexOf("app.post('/api/v1/rewards/claim', async");
+  const storeGuard = source.indexOf("app.use('/api/v1/store/orders', rejectPendingNxcMutation)");
+  const storeHandler = source.indexOf("app.post('/api/v1/store/orders',");
+  assert.notEqual(guard, -1);
+  assert.notEqual(rewardHandler, -1);
+  assert.notEqual(storeGuard, -1);
+  assert.ok(guard < rewardGuard && rewardGuard < rewardHandler,
+    'reward mutation guard must precede the legacy claim handler');
+  assert.ok(storeGuard < storeHandler || storeHandler === -1,
+    'store order guard must precede any legacy order handler');
+  assert.match(source.slice(guard, rewardHandler), /res\.status\(503\)/);
+});

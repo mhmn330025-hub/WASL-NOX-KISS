@@ -12,6 +12,13 @@ export interface SupabaseWalletFetchOptions {
   fetcher?: typeof fetch;
 }
 
+export class SupabaseWalletHttpError extends Error {
+  constructor(readonly status: number) {
+    super(`Supabase wallet operation failed (${status})`);
+    this.name = 'SupabaseWalletHttpError';
+  }
+}
+
 export interface NoxWalletSnapshot {
   balanceNxc: number;
   totalEarnedNxc: number;
@@ -57,7 +64,7 @@ async function callRpc<T>(
   });
   if (!response.ok) {
     // Do not include provider response bodies: they may contain SQL or account details.
-    throw new Error(`Supabase wallet operation failed (${response.status})`);
+    throw new SupabaseWalletHttpError(response.status);
   }
   return await response.json() as T;
 }

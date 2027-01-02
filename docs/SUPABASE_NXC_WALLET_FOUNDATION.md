@@ -12,7 +12,7 @@ a Supabase Auth UUID.
 - The server verifies Firebase ID tokens before passing the verified UID to this adapter.
 - The 100 NXC welcome grant is a single SQL transaction with a unique ledger idempotency key.
 - Wallet transaction rows are immutable.
-- Gift transfers now have a dedicated SQL RPC: server-owned catalog pricing, deterministic user/wallet locking, one atomic sender debit + recipient credit, paired immutable ledger rows, and request-fingerprint idempotency.
+- Gift transfers now have dedicated SQL RPCs: an authoritative server-priced catalog and deterministic user/wallet locking for one atomic sender debit + recipient credit, paired immutable ledger rows, and request-fingerprint idempotency. The client reads gift prices from the same Supabase catalog used by the transfer RPC.
 - Missing credentials, failed RPCs, invalid identities, and inconsistent pre-existing wallet
   state fail closed; there is no in-memory or Firestore fallback.
 - The Supabase service-role key is server-only. It must never be exposed through a VITE_ variable.

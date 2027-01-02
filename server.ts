@@ -3688,7 +3688,7 @@ app.post('/api/v1/nxc-wallet/recharge/requests', async (req: Request, res: Respo
     const result = await createNoxRechargeRequest(uid, {
       packageId, currencyCode, localAmount, senderPhone, transferReference, idempotencyKey,
     });
-    res.status(201).json({ ok: true, ...result });
+    res.status(201).json({ ...result, ok: true });
   } catch {
     res.status(400).json({ error: 'تعذر تسجيل طلب الشحن. راجع الباقة ورقم التحويل وتأكد من عدم إرسال المرجع مسبقاً.' });
   }

@@ -2673,6 +2673,19 @@ function creditLocalAccountReward(
   };
 }
 
+// Legacy in-memory reward claims and marketplace checkout must not mint or
+// move NXC while the canonical Supabase ledger operations are being completed.
+const rejectPendingNxcMutation = (_req: Request, res: Response) => {
+  res.status(503).json({
+    code: 'NXC_OPERATION_NOT_READY',
+    error: 'عملية NXC متوقفة مؤقتاً لحين اكتمال ربط المحفظة الأساسية.',
+    charged: false,
+  });
+};
+app.post('/api/v1/rewards/track', rejectPendingNxcMutation);
+app.post('/api/v1/rewards/claim', rejectPendingNxcMutation);
+app.post('/api/v1/store/orders', rejectPendingNxcMutation);
+
 app.get('/api/v1/rewards/state', async (req: Request, res: Response) => {
   const userCheck = await verifyAnyUserRequest(req);
   if (!userCheck.ok || !userCheck.uid) {

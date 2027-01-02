@@ -88,3 +88,21 @@ This audit was performed against branch `cleanup-demo-content`. It is a source-c
 ### Safety status
 
 Until the above adapter and tests exist, do not claim the wallet is fully secured or unified. Do not deploy rule changes, write live balances, migrate Supabase wallet records, or enable any new financial path. Existing Firebase client-side transaction paths and local in-memory wallet paths are explicitly tracked as remediation work, not certified production-safe behavior.
+
+
+### Additional Firestore-rules and test-coverage findings (2027-01-02)
+
+6. **Wallet rules are not server-only for all mutations.** The `wallets/{userId}` rule correctly denies client creation and deletion, but still permits a verified owner to update selected fields for debits, reward credits, and diamond withdrawals, and permits a non-owner credit branch tied to a paired wallet decrease. The `wallet_transactions/{txId}` rule also explicitly permits client-authored records for `welcome_bonus` and `gift_send`, as well as several debit/reward/payout transaction types under balance-delta checks. These constraints are materially safer than unrestricted writes, but they do not meet the target of a single server-owned financial authority. Do not describe the current rules as fully server-only.
+
+7. **Current automated tests do not prove financial correctness.** The inspected `tests/nox.test.ts` wallet coverage checks that an unauthenticated request to the idempotency-check endpoint receives HTTP 401. The inspected `tests/firestore-rules.test.ts` verifies unauthenticated access restrictions, unverified-user restrictions, and that clients cannot create wallet documents. It does not exercise authenticated concurrent debits, duplicate financial submissions, paired sender/recipient transfers, recharge approval replay, payout rejection/refund replay, ledger-to-balance reconciliation, or multi-instance persistence.
+
+8. **Registration compatibility needs a deliberate wallet policy.** The current `isVerifiedUser()` requirement blocks unverified new users from wallet reads/writes and transaction access. This aligns with existing rules tests but conflicts with the product decision to allow new account registration without email verification. The fix must be scoped: allow authenticated users to read only their own safe wallet view where appropriate, while keeping all financial mutations behind verified server authorization and admin authorization. Do not relax unrelated social/content rules.
+
+### Expanded implementation sequence
+
+1. Freeze/disable client financial mutations behind feature gates without changing live rules until a reviewed migration is ready.
+2. Add the trusted Firebase Admin token-verification and Firestore transaction adapter, including deployment-only credential configuration (never commit credentials).
+3. Implement one operation at a time behind the central service: first read-only wallet view and ledger pagination, then purchase/debit operations, then transfers/creator credits, then recharge and payout admin workflows, then rewards/arcade/store.
+4. Replace process-memory idempotency and account state; reject all writes if durable storage or trusted auth is unavailable.
+5. Add emulator tests for authenticated-but-unverified new users, concurrent debits, duplicate keys, retries, replayed approvals, refund idempotency, cross-user transfers, and exact balance/ledger reconciliation.
+6. Only after test evidence and explicit approval, prepare a narrow Firestore rules migration and a separate deployment plan. No live rollout is included in this branch work.

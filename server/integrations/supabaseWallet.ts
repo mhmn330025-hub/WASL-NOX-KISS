@@ -279,3 +279,108 @@ export async function getNoxGiftCatalog(
     };
   });
 }
+
+
+export interface NoxRechargePackage {
+  id: string; title: string; priceUsd: number; baseNxc: number;
+  bonusPercent: number; bonusNxc: number; totalNxc: number;
+}
+export interface NoxRechargeRequestSnapshot {
+  id: string; uid: string; packageId: string; amountNxc: number; baseNxc: number;
+  packageBonusNxc: number; firstRechargeBonusNxc: number; priceUsd: number;
+  currencyCode: string; localAmount: number; senderPhone: string;
+  transferReference: string; status: 'pending'|'approved'|'rejected';
+  reviewedBy?: string|null; reviewNote?: string|null; createdAt: string; reviewedAt?: string|null;
+}
+function validRechargePackage(value: unknown): NoxRechargePackage {
+  if (!value || typeof value !== 'object') throw new Error('Invalid recharge package');
+  const p=value as Record<string,unknown>;
+  if (typeof p.id!=='string' || typeof p.title!=='string' ||
+      !Number.isFinite(p.priceUsd) || (p.priceUsd as number)<=0 ||
+      !Number.isSafeInteger(p.baseNxc) || (p.baseNxc as number)<=0 ||
+      !Number.isFinite(p.bonusPercent) || (p.bonusPercent as number)<0 ||
+      !Number.isSafeInteger(p.bonusNxc) || (p.bonusNxc as number)<0 ||
+      !Number.isSafeInteger(p.totalNxc) || (p.totalNxc as number)!==(p.baseNxc as number)+(p.bonusNxc as number)) {
+    throw new Error('Supabase returned an invalid recharge package');
+  }
+  return p as unknown as NoxRechargePackage;
+}
+export async function getNoxRechargePackages(
+  env: Record<string,string|undefined>=process.env, options: SupabaseWalletFetchOptions={}
+): Promise<NoxRechargePackage[]> {
+  const result=await callRpc<unknown>('nox_get_recharge_packages',{},env,options);
+  if(!Array.isArray(result)) throw new Error('Invalid recharge package response');
+  return result.map(validRechargePackage);
+}
+export async function createNoxRechargeRequest(
+  verifiedFirebaseUid:string,
+  input:{packageId:string;currencyCode:string;localAmount:number;senderPhone:string;transferReference:string;idempotencyKey:string},
+  env:Record<string,string|undefined>=process.env, options:SupabaseWalletFetchOptions={}
+):Promise<{ok:true;duplicate:boolean;request:Record<string,unknown>}> {
+  validateUid(verifiedFirebaseUid);
+  if(typeof input.packageId!=='string'||input.packageId.length>40||
+     !/^[A-Z]{3}$/.test(input.currencyCode)||
+     !Number.isFinite(input.localAmount)||input.localAmount<=0||input.localAmount>1e9||
+     typeof input.senderPhone!=='string'||input.senderPhone.trim().length<7||input.senderPhone.length>24||
+     typeof input.transferReference!=='string'||input.transferReference.trim().length<4||input.transferReference.length>120||
+     typeof input.idempotencyKey!=='string'||input.idempotencyKey.length<16||input.idempotencyKey.length>128) {
+    throw new Error('Recharge request is invalid');
+  }
+  const {createHash}=await import('node:crypto');
+  const hash=createHash('sha256').update(JSON.stringify([
+    verifiedFirebaseUid,input.packageId,input.currencyCode,input.localAmount,
+    input.senderPhone.trim(),input.transferReference.trim()
+  ])).digest('hex');
+  const result=await callRpc<unknown>('nox_create_recharge_request',{
+    p_firebase_uid:verifiedFirebaseUid,p_package_id:input.packageId,
+    p_currency_code:input.currencyCode,p_local_amount:input.localAmount,
+    p_sender_phone:input.senderPhone.trim(),p_transfer_reference:input.transferReference.trim(),
+    p_idempotency_key:input.idempotencyKey,p_request_hash:hash
+  },env,options);
+  if(!result||typeof result!=='object') throw new Error('Invalid recharge request response');
+  const value=result as Record<string,unknown>;
+  if(value.ok!==true||typeof value.duplicate!=='boolean'||!value.request||typeof value.request!=='object')
+    throw new Error('Invalid recharge request response');
+  return value as {ok:true;duplicate:boolean;request:Record<string,unknown>};
+}
+export async function getNoxRechargeRequests(
+  verifiedFirebaseUid:string,isAdmin:boolean,limit=30,
+  env:Record<string,string|undefined>=process.env,options:SupabaseWalletFetchOptions={}
+):Promise<NoxRechargeRequestSnapshot[]> {
+  validateUid(verifiedFirebaseUid);
+  if(!Number.isInteger(limit)||limit<1||limit>100) throw new Error('Invalid recharge request limit');
+  const result=await callRpc<unknown>('nox_get_recharge_requests',{
+    p_firebase_uid:verifiedFirebaseUid,p_is_admin:isAdmin,p_limit:limit
+  },env,options);
+  if(!Array.isArray(result)) throw new Error('Invalid recharge requests response');
+  return result.map((row):NoxRechargeRequestSnapshot=>{
+    if(!row||typeof row!=='object') throw new Error('Invalid recharge request row');
+    const v=row as Record<string,unknown>;
+    if(typeof v.id!=='string'||typeof v.uid!=='string'||typeof v.packageId!=='string'||
+       !Number.isSafeInteger(v.amountNxc)||!Number.isSafeInteger(v.baseNxc)||
+       !Number.isSafeInteger(v.packageBonusNxc)||!Number.isSafeInteger(v.firstRechargeBonusNxc)||
+       typeof v.priceUsd!=='number'||typeof v.currencyCode!=='string'||
+       typeof v.localAmount!=='number'||typeof v.senderPhone!=='string'||
+       typeof v.transferReference!=='string'||!['pending','approved','rejected'].includes(String(v.status))||
+       typeof v.createdAt!=='string') throw new Error('Invalid recharge request row');
+    return v as unknown as NoxRechargeRequestSnapshot;
+  });
+}
+export async function reviewNoxRechargeRequest(
+  requestId:string,decision:'approve'|'reject',verifiedAdminFirebaseUid:string,note?:string,
+  env:Record<string,string|undefined>=process.env,options:SupabaseWalletFetchOptions={}
+):Promise<{ok:true;duplicate:boolean;status:'approved'|'rejected';requestId:string;creditedNxc?:number}> {
+  validateUid(verifiedAdminFirebaseUid);
+  if(!/^[0-9a-f-]{36}$/i.test(requestId)||(note!==undefined&&note.length>500))
+    throw new Error('Recharge review is invalid');
+  const result=await callRpc<unknown>('nox_review_recharge_request',{
+    p_request_id:requestId,p_decision:decision,p_admin_firebase_uid:verifiedAdminFirebaseUid,p_admin_note:note??null
+  },env,options);
+  if(!result||typeof result!=='object') throw new Error('Invalid recharge review response');
+  const v=result as Record<string,unknown>;
+  if(v.ok!==true||typeof v.duplicate!=='boolean'||v.requestId!==requestId||
+     (v.status!=='approved'&&v.status!=='rejected')||
+     (v.creditedNxc!==undefined&&!Number.isSafeInteger(v.creditedNxc)))
+    throw new Error('Invalid recharge review response');
+  return v as {ok:true;duplicate:boolean;status:'approved'|'rejected';requestId:string;creditedNxc?:number};
+}

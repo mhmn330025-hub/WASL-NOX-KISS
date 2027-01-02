@@ -148,3 +148,52 @@ test('gift catalog adapter rejects malformed prices', async () => {
     fetcher: mockFetch([{ id: 'gift_bolt', name: 'شرارة البرق', priceNxc: -1, xpValue: 15, iconKey: 'zap', effectStyle: 'gold_spark', active: true, updatedAt: 'now' }]).fetcher,
   }));
 });
+
+
+test('recharge package catalogue validates server-owned NXC package values', async () => {
+  const { getNoxRechargePackages } = await import('../server/integrations/supabaseWallet.js');
+  const mock=mockFetch([{
+    id:'pkg_usd_1',title:'باقة البداية',priceUsd:1,baseNxc:2000,
+    bonusPercent:0,bonusNxc:0,totalNxc:2000,
+  }]);
+  const rows=await getNoxRechargePackages(env,{fetcher:mock.fetcher});
+  assert.equal(rows[0].totalNxc,2000);
+  assert.equal(mock.url,'https://example.supabase.co/rest/v1/rpc/nox_get_recharge_packages');
+});
+
+test('recharge request adapter sends server-authoritative package id and idempotency fingerprint', async () => {
+  const { createNoxRechargeRequest } = await import('../server/integrations/supabaseWallet.js');
+  const mock=mockFetch({ok:true,duplicate:false,request:{id:'request-1',status:'pending'}});
+  const result=await createNoxRechargeRequest('firebase-uid-1',{
+    packageId:'pkg_usd_15',currencyCode:'EGP',localAmount:750,
+    senderPhone:'01000000000',transferReference:'OC-123456',
+    idempotencyKey:'12345678-1234-4234-8234-123456789012',
+  },env,{fetcher:mock.fetcher});
+  assert.equal(result.request.id,'request-1');
+  assert.equal(mock.url,'https://example.supabase.co/rest/v1/rpc/nox_create_recharge_request');
+  const body=JSON.parse(String(mock.init?.body));
+  assert.equal(body.p_firebase_uid,'firebase-uid-1');
+  assert.equal(body.p_package_id,'pkg_usd_15');
+  assert.equal(body.p_currency_code,'EGP');
+  assert.equal(body.p_local_amount,750);
+  assert.equal(body.p_request_hash.length,64);
+});
+
+test('recharge request adapter rejects invalid amounts and transfer references', async () => {
+  const { createNoxRechargeRequest } = await import('../server/integrations/supabaseWallet.js');
+  await assert.rejects(()=>createNoxRechargeRequest('firebase-uid-1',{
+    packageId:'pkg_usd_1',currencyCode:'EGP',localAmount:-1,
+    senderPhone:'01000000000',transferReference:'OC-123456',
+    idempotencyKey:'12345678-1234-4234-8234-123456789012',
+  },env,{fetcher:mockFetch({}).fetcher}));
+});
+
+test('recharge review adapter calls the privileged atomic review RPC', async () => {
+  const { reviewNoxRechargeRequest } = await import('../server/integrations/supabaseWallet.js');
+  const mock=mockFetch({ok:true,duplicate:false,status:'approved',requestId:'123e4567-e89b-42d3-a456-426614174000',creditedNxc:33000});
+  const result=await reviewNoxRechargeRequest(
+    '123e4567-e89b-42d3-a456-426614174000','approve','admin-firebase-uid',undefined,env,{fetcher:mock.fetcher}
+  );
+  assert.equal(result.creditedNxc,33000);
+  assert.equal(mock.url,'https://example.supabase.co/rest/v1/rpc/nox_review_recharge_request');
+});

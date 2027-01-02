@@ -327,8 +327,6 @@ export interface NoxKissPair {
   actorKissAgreed: boolean;
   targetKissAgreed: boolean;
   passed: boolean;
-  challengePrompt?: string;
-  challengeAccepted?: boolean;
 }
 
 export interface NoxKissPairConsent {
@@ -445,15 +443,6 @@ export interface NoxKissRoom {
     id: string;
     prompt: string;
     options: string[];
-  } | null;
-  partyChallenge?: {
-    id: string;
-    kind: 'truth' | 'dare';
-    prompt: string;
-    assignedUid?: string;
-    assignedName?: string;
-    completed: boolean;
-    updatedAt: string;
   } | null;
   lastSpinResult?: number | null;
   players: NoxKissPlayer[];

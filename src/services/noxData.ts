@@ -35,6 +35,7 @@ import {
   equipAvatarFrameSecure,
   upgradeVipTierSecure,
   unlockPaidNoxVideoSecure,
+  purchaseNoxStoreProductSecure,
   ensureFirestoreOnline,
   handleFirestoreError,
   isFirestoreOfflineError,

@@ -2678,22 +2678,6 @@ async function callRewardClaimApi(
     throw new Error(data.error || 'تعذر معالجة المكافأة الآن.');
   }
 
-  if (session.authMode === 'firebase') {
-    const synced = await syncFirebaseRewardToFirestore(session, {
-      category: data.category,
-      claimKey: data.claimKey,
-      amountNxc: data.amountNxc,
-      xpAwarded: data.xpAwarded,
-      streakDay: data.streakDay,
-      note: data.note,
-    });
-    return {
-      ...data,
-      ...(synced.balanceNxc !== undefined ? { balanceNxc: synced.balanceNxc } : {}),
-      ...(synced.xp !== undefined ? { xp: synced.xp } : {}),
-      ...(synced.level !== undefined ? { level: synced.level } : {}),
-    };
-  }
   return data;
 }
 

@@ -41,8 +41,20 @@ export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 const functions = getFunctions(app, 'us-central1');
 const ensureWelcomeWalletCall = httpsCallable<void, { granted: boolean; amountNxc: number; status: string }>(functions, 'ensureWelcomeWallet');
+const submitOrangeCashRechargeCall = httpsCallable<{ amountNxc: number; amountEgp: number; senderPhone: string; transferReference: string }, { requestId: string; status: string; duplicate: boolean }>(functions, 'submitOrangeCashRecharge');
+const reviewOrangeCashRechargeCall = httpsCallable<{ requestId: string; decision: 'approve' | 'reject'; reviewNote?: string }, { status: string; duplicate: boolean }>(functions, 'reviewOrangeCashRecharge');
 
 // Idempotent server-side provisioning: safe to call after registration and on later sign-ins.
+export async function submitOrangeCashRecharge(data: { amountNxc: number; amountEgp: number; senderPhone: string; transferReference: string }) {
+  const result = await submitOrangeCashRechargeCall(data);
+  return result.data;
+}
+
+export async function reviewOrangeCashRecharge(data: { requestId: string; decision: 'approve' | 'reject'; reviewNote?: string }) {
+  const result = await reviewOrangeCashRechargeCall(data);
+  return result.data;
+}
+
 export async function ensureWelcomeWallet(): Promise<{ granted: boolean; amountNxc: number; status: string }> {
   const result = await ensureWelcomeWalletCall();
   return result.data;

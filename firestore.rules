@@ -1055,10 +1055,8 @@ service cloud.firestore {
     match /reward_claims/{claimId} {
       allow get: if isValidId(claimId) && isVerifiedUser() && (existing().uid == request.auth.uid || isAdmin());
       allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if isValidId(claimId) && isVerifiedUser() && isValidRewardClaim(incoming())
-        && incoming().uid == request.auth.uid
-        && incoming().createdAt == request.time;
-      allow update, delete: if false;
+      // Reward eligibility and claims are verified and written by trusted server code only.
+      allow create, update, delete: if false;
     }
 
     // Wallet Transactions (Immutable Ledger)
@@ -1128,32 +1126,8 @@ service cloud.firestore {
         && (existing().buyerUid == request.auth.uid || existing().merchantUid == request.auth.uid || isAdmin());
       allow list: if isVerifiedUser()
         && (resource.data.buyerUid == request.auth.uid || resource.data.merchantUid == request.auth.uid || isAdmin());
-      allow create: if isValidId(orderId) && isVerifiedUser() && isValidStoreOrder(incoming())
-        && incoming().buyerUid == request.auth.uid
-        && incoming().status == 'pending'
-        && incoming().createdAt == request.time
-        && incoming().updatedAt == request.time
-        && exists(/databases/$(database)/documents/store_products/$(incoming().productId))
-        && incoming().merchantUid == get(/databases/$(database)/documents/store_products/$(incoming().productId)).data.merchantUid
-        && (
-          incoming().paymentMethod == 'cash' ||
-          get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.balanceNxc - getAfter(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.balanceNxc == incoming().totalNxc
-        );
-      allow update: if isValidId(orderId) && isVerifiedUser() && isValidStoreOrder(incoming())
-        && incoming().buyerUid == existing().buyerUid
-        && incoming().merchantUid == existing().merchantUid
-        && incoming().productId == existing().productId
-        && incoming().totalNxc == existing().totalNxc
-        && incoming().createdAt == existing().createdAt
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (existing().merchantUid == request.auth.uid
-            && existing().status in ['pending', 'processing', 'shipped']
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'trackingNote', 'updatedAt'])
-            && incoming().status in ['processing', 'shipped', 'delivered', 'cancelled'])
-        );
-      allow delete: if false;
+      // Order creation, price/stock validation, payment and fulfillment transitions are server-owned.
+      allow create, update, delete: if false;
     }
 
     // Admin-Controlled Catalogs & Settings
@@ -1177,33 +1151,16 @@ service cloud.firestore {
         && incoming().uid == request.auth.uid
         && incoming().status == 'pending'
         && incoming().createdAt == request.time;
-      allow update: if isValidId(reqId) && isAdmin() && isValidRechargeRequest(incoming())
-        && existing().status == 'pending'
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewNote', 'reviewedAt'])
-        && incoming().status in ['approved', 'rejected']
-        && incoming().reviewedAt == request.time;
-      allow delete: if false;
+      // Approval/rejection and any resulting credit must be performed atomically by trusted server code.
+      allow update, delete: if false;
     }
 
     // Creator Diamond Cashout / Payout Requests
     match /payout_requests/{reqId} {
       allow get: if isValidId(reqId) && isVerifiedUser() && (existing().uid == request.auth.uid || isAdmin());
       allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if isValidId(reqId) && isVerifiedUser() && isValidPayoutRequest(incoming())
-        && incoming().uid == request.auth.uid
-        && incoming().status == 'pending'
-        && incoming().createdAt == request.time
-        && get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.earningsDiamonds - getAfter(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.earningsDiamonds == incoming().diamondsRequested;
-      allow update: if isValidId(reqId) && isAdmin() && isValidPayoutRequest(incoming())
-        && existing().status in ['pending', 'approved']
-        && incoming().uid == existing().uid
-        && incoming().createdAt == existing().createdAt
-        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'reviewedBy', 'reviewNote', 'reviewedAt'])
-        && incoming().status in ['approved', 'paid', 'rejected']
-        && incoming().reviewedAt == request.time;
-      allow delete: if false;
+      // Diamond reservation, payout review, payment and refunds are server-owned.
+      allow create, update, delete: if false;
     }
 
     // Notifications

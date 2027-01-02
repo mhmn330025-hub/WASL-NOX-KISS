@@ -234,8 +234,6 @@ export function WalletModule({
   };
 
   const currentBalance = wallet?.balanceNxc;
-  const currentDiamonds = wallet?.earningsDiamonds ?? 0;
-  const payoutProgressPct = Math.min(100, Math.round((currentDiamonds / MIN_PAYOUT_DIAMONDS) * 100));
   const wealth = getWealthStats(session.profile);
   const currentVip = getVipSpec(session.profile.vipTier);
 
@@ -274,16 +272,16 @@ export function WalletModule({
           <div className="flex items-center justify-between gap-2 text-xs text-[var(--nox-muted)]">
             <span className="inline-flex items-center gap-1.5">
               <Diamond className="w-4 h-4 text-sky-400" />
-              أرباح الماسات القابلة للسحب
+              تحويل الهدايا إلى ماسات
             </span>
             <span className="font-mono-num font-bold text-amber-500">السحب متوقف مؤقتًا</span>
           </div>
           <div className="text-3xl font-bold font-mono-num text-sky-500 dark:text-sky-300">
-            {currentDiamonds.toLocaleString()} 💎
+            غير مفعّل حالياً
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] text-[var(--nox-muted)]">
-              الحد الأدنى للسحب: {MIN_PAYOUT_DIAMONDS} 💎
+              سيتم تحديد حد السحب بعد اعتماد نظام الماسات
             </span>
             <button
               type="button"

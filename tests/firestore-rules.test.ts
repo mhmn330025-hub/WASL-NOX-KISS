@@ -233,3 +233,21 @@ test('unverified authenticated users can read their own provisioned wallet and l
   await assertFails(getDoc(doc(otherDb, 'wallets/new-user')));
   await assertFails(getDoc(doc(otherDb, 'wallet_transactions/welcome_bonus_new-user')));
 });
+
+test('wallet balances and ledger entries are server-write-only, even for verified users', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    await setDoc(doc(context.firestore(), 'wallets/verified-user'), {
+      uid: 'verified-user', balanceNxc: 100, totalEarnedNxc: 100,
+      totalSpentNxc: 0, earningsDiamonds: 0, withdrawnNxc: 0,
+      updatedAt: new Date(),
+    });
+  });
+  const db = env.authenticatedContext('verified-user', {
+    email: 'verified@example.test', email_verified: true,
+  }).firestore();
+  await assertFails(updateDoc(doc(db, 'wallets/verified-user'), { balanceNxc: 999, updatedAt: serverTimestamp() }));
+  await assertFails(setDoc(doc(db, 'wallet_transactions/fake-gift'), {
+    uid: 'verified-user', type: 'gift_send', amountNxc: 1,
+    direction: 'debit', createdAt: serverTimestamp(),
+  }));
+});

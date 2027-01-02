@@ -73,8 +73,13 @@ export async function verifyFirebaseIdToken(
     !Number.isFinite(claims.iat) ||
     !Number.isFinite(claims.auth_time) ||
     claims.exp <= nowSeconds ||
+    claims.iat < 0 ||
+    claims.auth_time < 0 ||
+    claims.exp <= claims.iat ||
+    claims.exp - claims.iat > 3600 + 60 ||
     claims.iat > nowSeconds + 60 ||
-    claims.auth_time > nowSeconds + 60
+    claims.auth_time > nowSeconds + 60 ||
+    claims.auth_time > claims.iat + 60
   ) {
     throw new Error('Firebase ID token claims invalid');
   }

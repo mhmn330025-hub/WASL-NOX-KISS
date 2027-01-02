@@ -480,7 +480,7 @@ service cloud.firestore {
     function isValidSystemSettings(data) {
       return data.keys().hasAll(['orangeCashNumber', 'liveEnabled', 'gamesMaxRooms', 'gamesMaxPlayersPerRoom', 'updatedAt'])
         && data.keys().hasOnly(['orangeCashNumber', 'orangeCashInstructions', 'liveEnabled', 'gamesMaxRooms', 'gamesMaxPlayersPerRoom', 'updatedBy', 'updatedAt'])
-        && isValidString(data.orangeCashNumber, 6, 30)
+        && isValidOptionalString(data, 'orangeCashNumber', 30)
         && isValidOptionalString(data, 'orangeCashInstructions', 600)
         && data.liveEnabled is bool
         && data.gamesMaxRooms is int && data.gamesMaxRooms >= 1 && data.gamesMaxRooms <= 1000

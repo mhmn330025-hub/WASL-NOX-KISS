@@ -15,7 +15,7 @@ import {
   Sun,
   Moon,
 } from 'lucide-react';
-import { registerWithEmailPassword, sendFirebasePasswordReset, signInWithEmailPassword, signInWithGoogle } from '../lib/firebase';
+import { ensureWelcomeWallet, registerWithEmailPassword, sendFirebasePasswordReset, signInWithEmailPassword, signInWithGoogle } from '../lib/firebase';
 import { NOX_ASSETS, type NoxGender, type NoxSessionUser } from '../types/nox';
 import { calculateAgeFromBirthDate, isValidNoxIdFormat, normalizeNoxId } from '../services/noxData';
 
@@ -116,6 +116,7 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
     setLoading(true);
     try {
       await signInWithGoogle();
+      await ensureWelcomeWallet();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تسجيل الدخول عبر Google.');
     } finally {
@@ -140,6 +141,8 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
         if (!loginIdentifier.includes('@')) throw new Error('سجّل الدخول باستخدام البريد الإلكتروني وكلمة المرور.');
         await signInWithEmailPassword(loginIdentifier.trim(), password);
       }
+      // Server-side operation is idempotent and also repairs a missed first attempt.
+      await ensureWelcomeWallet();
     } catch (err) {
       const code = (err as { code?: string })?.code || '';
       const messages: Record<string, string> = {
@@ -151,6 +154,8 @@ export function AuthGate({ theme, onToggleTheme, onLocalAuthenticated }: AuthGat
         'auth/too-many-requests': 'محاولات كثيرة. انتظر قليلًا ثم حاول مجددًا.',
         'auth/network-request-failed': 'تعذر الاتصال. تحقق من الإنترنت وحاول مرة أخرى.',
         'auth/operation-not-allowed': 'تسجيل البريد وكلمة المرور غير مفعّل في Firebase Authentication.',
+        'functions/unavailable': 'تعذر تجهيز المحفظة الآن. حسابك محفوظ؛ أعد تسجيل الدخول لاحقًا لإكمال منحة الترحيب.',
+        'functions/failed-precondition': 'تحتاج المحفظة إلى مراجعة آمنة قبل إضافة الرصيد. تواصل مع الدعم.',
       };
       setError(messages[code] || (err instanceof Error ? err.message : 'حدث خطأ أثناء المصادقة.'));
     } finally { setLoading(false); }

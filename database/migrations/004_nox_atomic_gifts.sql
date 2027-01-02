@@ -5,6 +5,8 @@ CREATE TABLE IF NOT EXISTS nox_core.gift_catalog (
   gift_id text PRIMARY KEY CHECK (char_length(gift_id) BETWEEN 1 AND 64),
   price_nxc bigint NOT NULL CHECK (price_nxc > 0),
   xp_value bigint NOT NULL DEFAULT 0 CHECK (xp_value >= 0),
+  icon_key text NOT NULL DEFAULT 'gift',
+  effect_style text NOT NULL DEFAULT 'none',
   active boolean NOT NULL DEFAULT true,
   updated_at timestamptz NOT NULL DEFAULT now()
 );
@@ -12,12 +14,12 @@ CREATE TABLE IF NOT EXISTS nox_core.gift_catalog (
 REVOKE ALL ON nox_core.gift_catalog FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT, UPDATE ON nox_core.gift_catalog TO service_role;
 
-INSERT INTO nox_core.gift_catalog(gift_id, price_nxc, xp_value, active)
+INSERT INTO nox_core.gift_catalog(gift_id, price_nxc, xp_value, icon_key, effect_style, active)
 VALUES
-  ('gift_bolt', 10, 15, true),
-  ('gift_crown', 50, 75, true),
-  ('gift_rocket', 150, 220, true),
-  ('gift_diamond', 500, 750, true)
+  ('gift_bolt', 10, 15, 'zap', 'gold_spark', true),
+  ('gift_crown', 50, 75, 'crown', 'royal_burst', true),
+  ('gift_rocket', 150, 220, 'rocket', 'meteor_flare', true),
+  ('gift_diamond', 500, 750, 'gem', 'prism_nova', true)
 ON CONFLICT (gift_id) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.nox_send_gift(
@@ -170,3 +172,28 @@ $$;
 
 REVOKE ALL ON FUNCTION public.nox_send_gift(text, text, text, text, text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.nox_send_gift(text, text, text, text, text, text, text) TO service_role;
+
+
+CREATE OR REPLACE FUNCTION public.nox_get_gift_catalog()
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, nox_core
+AS $$
+  SELECT COALESCE(
+    jsonb_agg(
+      jsonb_build_object(
+        'id', gift_id, 'priceNxc', price_nxc, 'xpValue', xp_value,
+        'iconKey', icon_key, 'effectStyle', effect_style,
+        'active', active, 'updatedAt', updated_at
+      ) ORDER BY price_nxc, gift_id
+    ),
+    '[]'::jsonb
+  )
+  FROM nox_core.gift_catalog
+  WHERE active = true;
+$$;
+
+REVOKE ALL ON FUNCTION public.nox_get_gift_catalog() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.nox_get_gift_catalog() TO service_role;

@@ -551,8 +551,6 @@ interface KissRoom {
     actorKissAgreed: boolean;
     targetKissAgreed: boolean;
     passed: boolean;
-    challengePrompt?: string;
-    challengeAccepted?: boolean;
   } | null;
   pairConsent: {
     actorAudio: boolean;
@@ -779,7 +777,6 @@ function ensureSeedKissRooms() {
     activePair: null,
     pairConsent: null,
     pkBattle: createEmptyKissPkBattle(),
-    partyChallenge: null,
     musicState: makeDefaultMusic(),
     lastGiftBroadcast: null,
     lastPairKey: null,
@@ -814,7 +811,6 @@ function ensureSeedKissRooms() {
     activePair: null,
     pairConsent: null,
     pkBattle: createEmptyKissPkBattle(),
-    partyChallenge: null,
     musicState: makeDefaultMusic(),
     lastGiftBroadcast: null,
     lastPairKey: null,
@@ -3751,7 +3747,6 @@ app.post('/api/v1/kiss/rooms', async (req: Request, res: Response) => {
     activePair: null,
     pairConsent: null,
     pkBattle: createEmptyKissPkBattle(),
-    partyChallenge: null,
     musicState: {
       trackIndex: 0,
       isPlaying: false,

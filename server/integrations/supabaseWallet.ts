@@ -120,3 +120,55 @@ export async function getNoxWallet(
     updatedAt: value.updatedAt,
   };
 }
+
+export interface NoxWalletTransactionSnapshot {
+  id: string;
+  type: string;
+  amountNxc: number;
+  direction: 'credit' | 'debit';
+  referenceId?: string | null;
+  idempotencyKey: string;
+  note?: string | null;
+  createdAt: string;
+}
+
+export async function getNoxWalletTransactions(
+  verifiedFirebaseUid: string,
+  requestedLimit = 40,
+  env: Record<string, string | undefined> = process.env,
+  options: SupabaseWalletFetchOptions = {},
+): Promise<NoxWalletTransactionSnapshot[]> {
+  validateUid(verifiedFirebaseUid);
+  if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) {
+    throw new Error('Wallet transaction limit is invalid');
+  }
+  const result = await callRpc<unknown>(
+    'nox_get_wallet_transactions',
+    { p_firebase_uid: verifiedFirebaseUid, p_limit: requestedLimit },
+    env,
+    options,
+  );
+  if (!Array.isArray(result)) throw new Error('Supabase returned an invalid wallet transaction response');
+  return result.map((row): NoxWalletTransactionSnapshot => {
+    if (!row || typeof row !== 'object') throw new Error('Supabase returned an invalid wallet transaction');
+    const value = row as Record<string, unknown>;
+    if (typeof value.id !== 'string' || typeof value.type !== 'string' ||
+        !Number.isSafeInteger(value.amountNxc) || (value.amountNxc as number) <= 0 ||
+        (value.direction !== 'credit' && value.direction !== 'debit') ||
+        typeof value.idempotencyKey !== 'string' || typeof value.createdAt !== 'string' ||
+        (value.referenceId !== undefined && value.referenceId !== null && typeof value.referenceId !== 'string') ||
+        (value.note !== undefined && value.note !== null && typeof value.note !== 'string')) {
+      throw new Error('Supabase returned an invalid wallet transaction');
+    }
+    return {
+      id: value.id,
+      type: value.type,
+      amountNxc: value.amountNxc as number,
+      direction: value.direction,
+      referenceId: value.referenceId as string | null | undefined,
+      idempotencyKey: value.idempotencyKey,
+      note: value.note as string | null | undefined,
+      createdAt: value.createdAt,
+    };
+  });
+}

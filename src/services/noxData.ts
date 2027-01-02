@@ -2257,6 +2257,10 @@ export async function fetchSystemSettings(): Promise<NoxSystemSettings> {
     return {
       id: snap.id,
       ...(d as Omit<NoxSystemSettings, 'id' | 'updatedAt'>),
+      // Never surface the historical demo Orange Cash number as a real payment destination.
+      orangeCashNumber: d.orangeCashNumber === '01200000000'
+        ? ''
+        : (typeof d.orangeCashNumber === 'string' ? d.orangeCashNumber : ''),
       updatedAt: toIso(d.updatedAt),
     };
   } catch (err) {

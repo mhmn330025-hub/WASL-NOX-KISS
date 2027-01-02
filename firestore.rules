@@ -971,12 +971,9 @@ service cloud.firestore {
         && (existing().status == 'live' || isAdmin())
         && (
           isAdmin() ||
-          (existing().hostUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'endedAt', 'viewerCount', 'title', 'lockType', 'isLocked', 'ticketPriceNxc', 'pkEnabled', 'pkHostScore', 'pkOpponentScore', 'likesCount'])) ||
+          (existing().hostUid == request.auth.uid && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'endedAt', 'viewerCount', 'title', 'lockType', 'isLocked', 'ticketPriceNxc', 'pkEnabled', 'likesCount'])) ||
           incoming().diff(existing()).affectedKeys().hasOnly(['viewerCount']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['likesCount']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['totalGiftsNxc']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['totalGiftsNxc', 'pkHostScore']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['pkHostScore', 'pkOpponentScore'])
+          incoming().diff(existing()).affectedKeys().hasOnly(['likesCount'])
         );
 
       match /comments/{commentId} {

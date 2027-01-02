@@ -69,8 +69,6 @@ import {
   FRAMES_CATALOG,
   VIP_TIERS,
   MIN_PAYOUT_DIAMONDS,
-  EGP_PER_100_DIAMONDS,
-  calculateEgpFromDiamonds,
   getCharmStats,
   getFrameSpec,
   getLevelTierMeta,
@@ -245,7 +243,6 @@ export function WalletModule({
 
   const currentBalance = wallet?.balanceNxc;
   const currentDiamonds = wallet?.earningsDiamonds ?? 0;
-  const estimatedEgp = calculateEgpFromDiamonds(currentDiamonds);
   const payoutProgressPct = Math.min(100, Math.round((currentDiamonds / MIN_PAYOUT_DIAMONDS) * 100));
   const wealth = getWealthStats(session.profile);
   const currentVip = getVipSpec(session.profile.vipTier);
@@ -287,14 +284,14 @@ export function WalletModule({
               <Diamond className="w-4 h-4 text-sky-400" />
               أرباح الماسات القابلة للسحب
             </span>
-            <span className="font-mono-num font-bold text-emerald-500">≈ {estimatedEgp} EGP</span>
+            <span className="font-mono-num font-bold text-amber-500">السحب متوقف مؤقتًا</span>
           </div>
           <div className="text-3xl font-bold font-mono-num text-sky-500 dark:text-sky-300">
             {currentDiamonds.toLocaleString()} 💎
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-[11px] text-[var(--nox-muted)]">
-              كل {MIN_PAYOUT_DIAMONDS} 💎 = {calculateEgpFromDiamonds(MIN_PAYOUT_DIAMONDS)} ج.م
+              الحد الأدنى للسحب: {MIN_PAYOUT_DIAMONDS} 💎
             </span>
             <button
               type="button"
@@ -589,7 +586,7 @@ export function WalletModule({
                 </p>
               </div>
               <span className="text-xs font-mono-num font-bold text-sky-500">
-                100 💎 = {EGP_PER_100_DIAMONDS} EGP
+                سعر التحويل النقدي غير معتمد حاليًا
               </span>
             </div>
 
@@ -597,7 +594,7 @@ export function WalletModule({
               <div className="flex items-center justify-between text-xs">
                 <span className="text-[var(--nox-muted)]">رصيدك الحالي من الماسات:</span>
                 <span className="font-bold font-mono-num text-sky-400 text-base">
-                  {currentDiamonds.toLocaleString()} 💎 (≈ {estimatedEgp} ج.م)
+                  {currentDiamonds.toLocaleString()} 💎
                 </span>
               </div>
               <div className="h-2 w-full rounded-full bg-[var(--nox-surface)] overflow-hidden">
@@ -629,7 +626,7 @@ export function WalletModule({
                 <div>
                   <label className="block text-xs text-[var(--nox-muted)] mb-1">القيمة الصافية المستحقة</label>
                   <div className="w-full bg-[var(--nox-bg)] border border-[var(--nox-border)] rounded-2xl px-3 py-2 text-xs font-mono-num font-bold text-emerald-500">
-                    {calculateEgpFromDiamonds(payoutDiamonds)} EGP
+                    غير متاح حتى اعتماد سعر التحويل
                   </div>
                 </div>
               </div>
@@ -662,14 +659,10 @@ export function WalletModule({
 
               <button
                 type="submit"
-                disabled={submittingPayout || currentDiamonds < MIN_PAYOUT_DIAMONDS}
+                disabled={true}
                 className="w-full py-3 rounded-full bg-gradient-to-r from-sky-500 to-emerald-500 hover:opacity-95 text-white font-bold text-xs cursor-pointer disabled:opacity-50"
               >
-                {submittingPayout
-                  ? 'جارٍ إرسال الطلب...'
-                  : currentDiamonds < MIN_PAYOUT_DIAMONDS
-                  ? `يلزم ${MIN_PAYOUT_DIAMONDS} 💎 على الأقل للسحب`
-                  : `تقديم طلب سحب ${calculateEgpFromDiamonds(payoutDiamonds)} ج.م`}
+                السحب النقدي متوقف لحين اعتماد سعر التحويل
               </button>
             </form>
           </section>

@@ -224,6 +224,12 @@ BEGIN
   END IF;
 
   IF p_decision='approve' THEN
+    IF NOT EXISTS (
+      SELECT 1 FROM nox_core.users
+      WHERE id=v_request.user_id AND status='active'
+    ) THEN
+      RAISE EXCEPTION 'recharge_user_not_active' USING ERRCODE='42501';
+    END IF;
     SELECT * INTO STRICT v_wallet FROM nox_core.wallets
      WHERE user_id=v_request.user_id FOR UPDATE;
     IF v_wallet.balance_nxc > 9223372036854775807-v_request.total_nxc

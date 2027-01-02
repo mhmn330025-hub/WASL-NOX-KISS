@@ -126,10 +126,23 @@ export const submitOrangeCashRecharge = onCall(
     });
     if (!matched) throw new HttpsError('failed-precondition', 'باقة الشحن لم تعد متاحة أو تغير سعرها.');
 
-    const suffix = createHash('sha256').update(uid + ':' + transferReference).digest('hex').slice(0, 40);
+    const normalizedReference = transferReference.toUpperCase();
+    const suffix = createHash('sha256').update(uid + ':' + normalizedReference).digest('hex').slice(0, 40);
+    const referenceHash = createHash('sha256').update(normalizedReference).digest('hex');
     const reqRef = firestore.collection('recharge_requests').doc('rc_' + suffix);
+    // Reserve the transfer reference globally, not per account, to stop cross-account reuse.
+    const referenceRef = firestore.collection('recharge_reference_claims').doc(referenceHash);
     return firestore.runTransaction(async (transaction) => {
-      const existing = await transaction.get(reqRef);
+      const [existing, referenceClaim] = await Promise.all([
+        transaction.get(reqRef),
+        transaction.get(referenceRef),
+      ]);
+      if (referenceClaim.exists) {
+        const claim = referenceClaim.data()!;
+        if (claim.uid !== uid || claim.requestId !== reqRef.id) {
+          throw new HttpsError('already-exists', 'رقم التحويل مستخدم بالفعل في طلب آخر.');
+        }
+      }
       if (existing.exists) {
         const prior = existing.data()!;
         if (prior.uid !== uid || prior.amountNxc !== amountNxc || prior.amountEgp !== amountEgp) {
@@ -137,8 +150,17 @@ export const submitOrangeCashRecharge = onCall(
         }
         return { requestId: reqRef.id, status: prior.status, duplicate: true };
       }
+      if (referenceClaim.exists) {
+        throw new HttpsError('already-exists', 'رقم التحويل محجوز بالفعل.');
+      }
+      transaction.create(referenceRef, {
+        uid,
+        requestId: reqRef.id,
+        referenceHash,
+        createdAt: FieldValue.serverTimestamp(),
+      });
       transaction.create(reqRef, {
-        uid, username, amountNxc, amountEgp, senderPhone, transferReference,
+        uid, username, amountNxc, amountEgp, senderPhone, transferReference: normalizedReference,
         status: 'pending', createdAt: FieldValue.serverTimestamp(),
       });
       return { requestId: reqRef.id, status: 'pending', duplicate: false };

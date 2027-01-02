@@ -238,10 +238,18 @@ export async function syncFirebaseUserToFirestore(
 
   let isAdmin = false;
   try {
-    const adminSnap = await getDoc(doc(db, 'admins', uid));
-    isAdmin = adminSnap.exists() && adminSnap.data().active === true;
+    const tokenResult = await fbUser.getIdTokenResult();
+    isAdmin = tokenResult.claims.admin === true;
   } catch {
-    // The trusted server remains authoritative when the admin record cannot be read.
+    // Fall back to the server-managed admin record below.
+  }
+  if (!isAdmin) {
+    try {
+      const adminSnap = await getDoc(doc(db, 'admins', uid));
+      isAdmin = adminSnap.exists() && adminSnap.data().active === true;
+    } catch {
+      // The trusted server remains authoritative when the admin record cannot be read.
+    }
   }
 
   let snap: DocumentSnapshot<DocumentData> | null = null;

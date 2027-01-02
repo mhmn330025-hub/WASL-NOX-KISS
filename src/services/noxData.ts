@@ -2244,7 +2244,7 @@ export async function fetchSystemSettings(): Promise<NoxSystemSettings> {
     if (!snap.exists()) {
       return {
         id: 'global',
-        orangeCashNumber: '01200000000',
+        orangeCashNumber: '',
         orangeCashInstructions:
           'قم بالتحويل إلى رقم Orange Cash المعتمد ثم أدخل قيمة الشحن والرقم المرجعي للعملية لإرسال الطلب للمراجعة الإدارية.',
         liveEnabled: true,

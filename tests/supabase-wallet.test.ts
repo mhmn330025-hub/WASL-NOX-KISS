@@ -80,3 +80,49 @@ test('wallet transaction history rejects unsafe limits and malformed ledger rows
     fetcher: mockFetch([{ id: 'bad', type: 'gift_send', amountNxc: -1 }]).fetcher,
   }));
 });
+
+
+test('atomic gift adapter uses server RPC and sends only a fingerprint of request details', async () => {
+  const mock = mockFetch({
+    ok: true, duplicate: false, transactionId: 'tx-gift-1',
+    giftId: 'gift_crown', amountNxc: 50, balanceNxc: 50,
+  });
+  const { sendNoxGift } = await import('../server/integrations/supabaseWallet.js');
+  const result = await sendNoxGift('sender-uid', {
+    recipientUid: 'recipient-uid',
+    giftId: 'gift_crown',
+    idempotencyKey: '12345678-1234-4234-8234-123456789012',
+    contextLabel: 'live',
+    liveSessionId: 'room-1',
+  }, env, { fetcher: mock.fetcher });
+  assert.equal(result.amountNxc, 50);
+  assert.equal(mock.url, 'https://example.supabase.co/rest/v1/rpc/nox_send_gift');
+  const body = JSON.parse(String(mock.init?.body));
+  assert.equal(body.p_sender_uid, 'sender-uid');
+  assert.equal(body.p_recipient_uid, 'recipient-uid');
+  assert.equal(body.p_gift_id, 'gift_crown');
+  assert.equal(body.p_idempotency_key, '12345678-1234-4234-8234-123456789012');
+  assert.equal(typeof body.p_request_fingerprint, 'string');
+  assert.equal(body.p_request_fingerprint.length, 64);
+  assert.equal(JSON.stringify(body).includes('sender-uid:recipient-uid'), false);
+});
+
+test('atomic gift adapter rejects self-gifts and malformed idempotency keys', async () => {
+  const { sendNoxGift } = await import('../server/integrations/supabaseWallet.js');
+  await assert.rejects(() => sendNoxGift('same-uid', {
+    recipientUid: 'same-uid', giftId: 'gift_bolt',
+    idempotencyKey: '12345678-1234-4234-8234-123456789012', contextLabel: 'profile',
+  }, env, { fetcher: mockFetch({}).fetcher }));
+  await assert.rejects(() => sendNoxGift('sender-uid', {
+    recipientUid: 'recipient-uid', giftId: 'gift_bolt',
+    idempotencyKey: 'short', contextLabel: 'profile',
+  }, env, { fetcher: mockFetch({}).fetcher }));
+});
+
+test('atomic gift adapter rejects malformed Supabase responses', async () => {
+  const { sendNoxGift } = await import('../server/integrations/supabaseWallet.js');
+  await assert.rejects(() => sendNoxGift('sender-uid', {
+    recipientUid: 'recipient-uid', giftId: 'gift_bolt',
+    idempotencyKey: '12345678-1234-4234-8234-123456789012', contextLabel: 'profile',
+  }, env, { fetcher: mockFetch({ ok: true, duplicate: false, transactionId: 'x', giftId: 'gift_bolt', amountNxc: -5, balanceNxc: 10 }).fetcher }));
+});

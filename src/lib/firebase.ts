@@ -194,3 +194,26 @@ export async function testFirestoreConnection(): Promise<boolean> {
     return true;
   }
 }
+
+
+const sendNoxGiftCall = httpsCallable<{ recipientUid: string; giftId: string; contextLabel: string; liveSessionId?: string; idempotencyKey: string }, { status: string; duplicate: boolean; amountNxc?: number }>(functions, 'sendNoxGift');
+const purchaseNoxFrameCall = httpsCallable<{ frameId: string }, { status: string; duplicate: boolean; ownedFrames: string[]; activeFrame: string }>(functions, 'purchaseNoxFrame');
+const equipNoxFrameCall = httpsCallable<{ frameId: string }, { activeFrame: string }>(functions, 'equipNoxFrame');
+const upgradeNoxVipCall = httpsCallable<{ tier: number }, { status: string; vipTier: number; ownedFrames: string[]; activeFrame: string }>(functions, 'upgradeNoxVip');
+
+export async function sendGiftSecure(data: { recipientUid: string; giftId: string; contextLabel: string; liveSessionId?: string; idempotencyKey: string }) {
+  const result = await sendNoxGiftCall(data);
+  return result.data;
+}
+export async function purchaseAvatarFrameSecure(frameId: string) {
+  const result = await purchaseNoxFrameCall({ frameId });
+  return result.data;
+}
+export async function equipAvatarFrameSecure(frameId: string) {
+  const result = await equipNoxFrameCall({ frameId });
+  return result.data;
+}
+export async function upgradeVipTierSecure(tier: number) {
+  const result = await upgradeNoxVipCall({ tier });
+  return result.data;
+}

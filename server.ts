@@ -8,7 +8,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI } from '@google/genai';
 import { getPostgresReadinessStatus } from './server/integrations/postgres';
 import { verifyFirebaseIdToken } from './server/auth/firebaseIdToken';
-import { ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions, sendNoxGift, getNoxGiftCatalog, getNoxRechargePackages, createNoxRechargeRequest, getNoxRechargeRequests, reviewNoxRechargeRequest, getNoxPaymentSettings, setNoxPaymentSettings } from './server/integrations/supabaseWallet';
+import { SupabaseWalletHttpError, ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions, sendNoxGift, getNoxGiftCatalog, getNoxRechargePackages, createNoxRechargeRequest, getNoxRechargeRequests, reviewNoxRechargeRequest, getNoxPaymentSettings, setNoxPaymentSettings } from './server/integrations/supabaseWallet';
 
 dotenv.config();
 
@@ -3655,10 +3655,16 @@ app.post('/api/v1/nxc-wallet/gifts/send', async (req: Request, res: Response) =>
       ...(typeof liveSessionId === 'string' ? { liveSessionId } : {}),
     });
     res.status(200).json({ gift: result });
-  } catch {
-    // Includes unprovisioned schema, unknown/inactive catalog entries, and insufficient balance.
-    // Never substitute the old Firestore or process-memory wallet.
-    res.status(503).json({ error: 'إرسال الهدايا غير متاح حتى اكتمال تجهيز محفظة NXC الأساسية.' });
+  } catch (error) {
+    if (error instanceof SupabaseWalletHttpError && (error.status === 400 || error.status === 409 || error.status === 422)) {
+      res.status(error.status === 400 || error.status === 422 ? 400 : 409).json({
+        error: error.status === 409
+          ? 'تعذر تنفيذ الهدية بسبب تعارض أو تكرار الطلب.'
+          : 'تعذر تنفيذ الهدية؛ تحقق من الرصيد والهدية المختارة.',
+      });
+      return;
+    }
+    res.status(503).json({ error: 'خدمة إرسال الهدايا غير متاحة حالياً. تحقق من حالة العملية قبل إعادة المحاولة.' });
   }
 });
 
@@ -3697,10 +3703,16 @@ app.post('/api/v1/nxc-wallet/recharge/requests', async (req: Request, res: Respo
       packageId, currencyCode, localAmount, senderPhone, transferReference, idempotencyKey,
     });
     res.status(201).json({ ...result, ok: true });
-  } catch {
-    // A provider/database failure is not a client validation error. Fail closed
-    // and let the client retry without implying that the submitted transfer is invalid.
-    res.status(503).json({ error: 'تعذر الوصول إلى خدمة تسجيل الشحن حالياً. حاول مرة أخرى لاحقاً.' });
+  } catch (error) {
+    if (error instanceof SupabaseWalletHttpError && (error.status === 400 || error.status === 409 || error.status === 422)) {
+      res.status(error.status === 400 || error.status === 422 ? 400 : 409).json({
+        error: error.status === 409
+          ? 'طلب الشحن مكرر أو يتعارض مع طلب سابق.'
+          : 'بيانات طلب الشحن لا تطابق الباقة أو إعدادات الدفع الحالية.',
+      });
+      return;
+    }
+    res.status(503).json({ error: 'تعذر الوصول إلى خدمة تسجيل الشحن حالياً. تحقق من حالة الطلب قبل إعادة المحاولة.' });
   }
 });
 
@@ -3777,7 +3789,7 @@ app.post('/api/v1/nxc-wallet/admin/recharge/review', async (req: Request, res: R
   } catch (error) {
     const providerUnavailable = error instanceof TypeError || error instanceof SyntaxError ||
       (error instanceof Error && (error.name === 'AbortError' ||
-        /Supabase wallet operation failed \((?:5\d\d)\)/.test(error.message)));
+        (error instanceof SupabaseWalletHttpError && error.status >= 500)));
     if (providerUnavailable) {
       res.status(503).json({ error: 'تعذر الوصول إلى خدمة مراجعة الشحن حالياً. لم يتم تأكيد تنفيذ المراجعة؛ تحقق من حالة الطلب قبل إعادة المحاولة.' });
       return;

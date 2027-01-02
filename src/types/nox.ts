@@ -578,6 +578,8 @@ export interface NoxRechargeRequest {
   username: string;
   amountNxc: number;
   amountEgp: number;
+  currencyCode?: string;
+  packageId?: string;
   transferReference: string;
   senderPhone: string;
   status: 'pending' | 'approved' | 'rejected';

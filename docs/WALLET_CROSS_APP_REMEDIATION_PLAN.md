@@ -106,3 +106,15 @@ Until the above adapter and tests exist, do not claim the wallet is fully secure
 4. Replace process-memory idempotency and account state; reject all writes if durable storage or trusted auth is unavailable.
 5. Add emulator tests for authenticated-but-unverified new users, concurrent debits, duplicate keys, retries, replayed approvals, refund idempotency, cross-user transfers, and exact balance/ledger reconciliation.
 6. Only after test evidence and explicit approval, prepare a narrow Firestore rules migration and a separate deployment plan. No live rollout is included in this branch work.
+
+
+### Firebase server-token verification implementation (2027-01-02)
+
+A first authentication-hardening slice has now been committed on `cleanup-demo-content`:
+
+- Added `server/auth/firebaseIdToken.ts`, which validates Firebase ID-token structure, RS256 signature against Google's published Secure Token signing certificates, issuer, audience/project ID, subject, expiry, issued-at, and authentication-time claims. Signing certificates are cached according to their HTTP cache lifetime and refreshed once for an unknown key ID.
+- Replaced the server's `accounts:lookup`-only identity checks in REST user auth, admin auth, and the profile fallback endpoint with cryptographic ID-token verification. This accepts legitimate newly registered accounts with `email_verified=false`; it does not weaken Firestore security rules or authorize financial writes.
+- Removed the bootstrap administrator email from source code. Optional bootstrap identity is now supplied through `FIREBASE_ADMIN_BOOTSTRAP_EMAIL`; when unset, this bootstrap path is disabled and the existing active `admins/{uid}` document path remains.
+- Added focused tests for valid unverified-email tokens, signature tampering, wrong audience/issuer, expiry, and unknown signing keys.
+
+**Not yet complete:** no Firebase Admin SDK or trusted Firestore Admin transaction adapter has been added. No wallet mutation has been moved server-side, no client financial mutation has been enabled or newly authorized, no Firestore rules or balances were changed, and no production deployment was made. The in-memory session/idempotency and financial mutation risks remain open. The repository's `branch-checks.yml` runs typecheck, production build, and the test suite on branch pushes; wait for its run against the final commit before treating these changes as validated.

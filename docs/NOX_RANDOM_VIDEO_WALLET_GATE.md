@@ -36,3 +36,11 @@ The endpoint remains fail-closed. No NXC has been charged by this feature. No li
 - The existing AppDeploy app `wasl-nox-realtime-proof-lab-hf3hm8` is a separate Realtime Proof Lab deployment, not evidence that the GitHub Express server is deployed there. Its currently listed production secret names include `FIREBASE_WEB_API_KEY` only; no Firebase Admin credential is configured there.
 - Therefore, do not create or bind a Firebase service-account secret to the Proof Lab and assume it will enable the GitHub endpoint. First identify and verify the actual hosting target for the Express server, then use that host's supported secret manager and deployment workflow. If the intended target is AppDeploy, implement and test a deliberate AppDeploy backend adapter rather than assuming the Express server runs unchanged.
 - No Firebase Admin dependency, service-account secret, Firestore rule, wallet mutation, or deployment was added as part of this hosting-boundary review.
+
+## Product delivery decision — build before choosing hosting
+
+- The product is being built as an application first. Frontend hosting will be selected after the application is complete; AppDeploy Proof Lab is not the assumed hosting target.
+- Keep the backend and wallet integration host-neutral during development: isolate Firebase Admin initialization behind a server-only module that reads credentials from environment/secret injection, and fail closed when credentials are absent.
+- Develop and verify wallet logic against the Firebase Emulator and CI without requiring a production hosting provider or production service-account secret.
+- Defer production secret provisioning, host-specific adapters, deployment configuration, and production rollout until the hosting decision is made. This does not block implementing and testing the core wallet transaction locally/in CI.
+- Keep the existing Express server as the current development backend unless the architecture is deliberately changed; do not couple the product to the Proof Lab.

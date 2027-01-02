@@ -23,7 +23,6 @@ import {
 } from '../types/nox';
 import type { RewardClaimOutcome } from '../services/noxData';
 import { NoxRoomStage } from './kiss/NoxRoomStage';
-import { NoxArcadeGames } from './kiss/NoxArcadeGames';
 import {
   BACKGROUND_PRESETS,
   getNoxBackgroundStyle,
@@ -66,7 +65,6 @@ export function KissModule({
     arcadeWinsToday: 0,
   };
 
-  const [lobbyTab, setLobbyTab] = useState<'rooms' | 'wheel' | 'trivia' | 'dice'>('rooms');
   const [rooms, setRooms] = useState<NoxKissRoom[]>([]);
   const [activeRoom, setActiveRoom] = useState<NoxKissRoom | null>(null);
   const [maxRooms, setMaxRooms] = useState(100);
@@ -570,48 +568,7 @@ export function KissModule({
         </div>
       )}
 
-      {/* CLEAN SEGMENTED LOUNGE NAVIGATION */}
-      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar p-1.5 rounded-2xl bg-[var(--nox-surface-elevated)] border border-[var(--nox-border)]">
-        {[
-          { id: 'rooms' as const, label: 'غرف الزجاجة', count: `${rooms.length}` },
-          { id: 'wheel' as const, label: 'عجلة الحظ', count: !fallbackSnapshot.freeWheelUsedToday ? 'مجاني' : undefined },
-          { id: 'trivia' as const, label: 'تحدي الذكاء' },
-          { id: 'dice' as const, label: 'نرد الملوك' },
-        ].map((tab) => {
-          const active = lobbyTab === tab.id;
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setLobbyTab(tab.id)}
-              className={`min-h-[40px] px-4 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-all whitespace-nowrap shrink-0 ${
-                active
-                  ? 'bg-[var(--nox-surface)] text-[#E1306C] shadow-sm border border-[var(--nox-border)]'
-                  : 'text-[var(--nox-muted)] hover:text-[var(--nox-text)]'
-              }`}
-            >
-              <span>{tab.label}</span>
-              {tab.count && (
-                <span className="text-[11px] font-mono-num text-[var(--nox-muted)]">
-                  · {tab.count}
-                </span>
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {lobbyTab === 'wheel' || lobbyTab === 'trivia' || lobbyTab === 'dice' ? (
-        <NoxArcadeGames
-          activeGame={lobbyTab}
-          session={session}
-          walletBalanceNxc={displayedBalanceNxc}
-          rewardsSnapshot={fallbackSnapshot}
-          onRewardApplied={(outcome) => onRewardApplied?.(outcome)}
-        />
-      ) : (
-        <>
-          {/* SEARCH & INVITE BAR */}
+                {/* SEARCH & INVITE BAR */}
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative flex-1 min-w-[200px]">
               <Search className="w-4 h-4 text-[var(--nox-muted)] absolute top-1/2 -translate-y-1/2 start-3.5" />
@@ -723,8 +680,7 @@ export function KissModule({
               );
             })}
           </div>
-        </>
-      )}
+
 
       {/* ADMIN-ONLY CREATE ROOM MODAL */}
       {session.isAdmin && createOpen && (

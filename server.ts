@@ -522,16 +522,6 @@ const TRIVIA_BANK: KissQuestion[] = [
   },
 ];
 
-interface ServerPartyChallenge {
-  id: string;
-  kind: 'truth' | 'dare';
-  prompt: string;
-  assignedUid?: string;
-  assignedName?: string;
-  completed: boolean;
-  updatedAt: string;
-}
-
 interface KissRoom {
   id: string;
   title: string;
@@ -575,7 +565,6 @@ interface KissRoom {
     channelName: string | null;
   } | null;
   pkBattle: ServerKissPkBattleState;
-  partyChallenge: ServerPartyChallenge | null;
   musicState: {
     trackIndex: number;
     isPlaying: boolean;
@@ -645,7 +634,6 @@ function serializeKissRoom(room: KissRoom) {
     activePair: room.activePair,
     pairConsent: room.pairConsent,
     pkBattle: room.pkBattle,
-    partyChallenge: room.partyChallenge,
     musicState: room.musicState,
     lastGiftBroadcast: room.lastGiftBroadcast,
     currentQuestion: null,
@@ -757,7 +745,6 @@ function ensureSeedKissRooms() {
     activePair: null,
     pairConsent: null,
     pkBattle: createEmptyKissPkBattle(),
-    partyChallenge: null,
     musicState: makeDefaultMusic(),
     lastGiftBroadcast: null,
     lastPairKey: null,
@@ -4937,7 +4924,6 @@ wss.on('connection', (ws) => {
         const targetSlotIdx = Math.max(0, sortedSeats.findIndex((p) => p.uid === pair.target.uid));
         const slotAngle = getBottleSlotAngleDeg(targetSlotIdx);
         room.targetAngleDeg = Math.ceil((room.targetAngleDeg + 1) / 360) * 360 + 1440 + slotAngle;
-        const challengePrompt = undefined;
         room.activePair = {
           actorUid: pair.actor.uid,
           targetUid: pair.target.uid,
@@ -4945,8 +4931,6 @@ wss.on('connection', (ws) => {
           actorKissAgreed: false,
           targetKissAgreed: false,
           passed: false,
-          challengePrompt,
-          challengeAccepted: false,
         };
         room.lastPairKey = `${pair.actor.uid}:${pair.target.uid}`;
         room.roundExpiresAt = new Date(Date.now() + 30 * 1000).toISOString();
@@ -5025,18 +5009,6 @@ wss.on('connection', (ws) => {
             room.eventsLog.push({
               id: crypto.randomUUID(),
               text: `💗 وافق ${player.hiddenIdentity ? `لاعب #${player.seat}` : player.displayName} على القبلة — بانتظار موافقة الطرف الآخر`,
-              createdAt: new Date().toISOString(),
-            });
-          }
-        }
-      } else if (action === 'accept_challenge' && room.activePair) {
-        if (meta.uid === room.activePair.actorUid || meta.uid === room.activePair.targetUid) {
-          if (!room.activePair.challengeAccepted) {
-            room.activePair.challengeAccepted = true;
-            player.score += 10;
-            room.eventsLog.push({
-              id: crypto.randomUUID(),
-              text: `⚡ قبل ${player.hiddenIdentity ? `لاعب #${player.seat}` : player.displayName} التحدي (+10 XP)`,
               createdAt: new Date().toISOString(),
             });
           }

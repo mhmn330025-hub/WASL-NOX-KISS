@@ -504,6 +504,10 @@ export const sendNoxGift = onCall(
       const giftData = gift.data()!;
       const price = safeWalletAmount(giftData.priceNxc);
       if (price <= 0) throw new HttpsError('failed-precondition', 'سعر الهدية غير صالح.');
+      const liveGiftTotal = liveRef ? safeWalletAmount(live?.data()?.totalGiftsNxc || 0) : 0;
+      if (liveRef && !Number.isSafeInteger(liveGiftTotal + price)) {
+        throw new HttpsError('failed-precondition', 'عداد هدايا البث تجاوز الحد الآمن.');
+      }
       const sender = senderWallet.data()!;
       const recipient = recipientWallet.data()!;
       const balance = safeWalletAmount(sender.balanceNxc);
@@ -534,7 +538,7 @@ export const sendNoxGift = onCall(
       tx.update(recipientProfileRef, { giftsReceivedCount, charmXp, updatedAt: now });
       tx.create(debitRef, { uid, counterpartyUid: recipientUid, type: 'gift_send', amountNxc: price, direction: 'debit', referenceId: liveSessionId || recipientUid, idempotencyKey: idempotencyKey + ':debit', note: 'إرسال هدية ' + String(giftData.name || giftId).slice(0, 80), createdAt: now });
       tx.create(creditRef, { uid: recipientUid, counterpartyUid: uid, type: 'gift_receive', amountNxc: price, direction: 'credit', referenceId: liveSessionId || uid, idempotencyKey: idempotencyKey + ':credit', note: 'استلام هدية ' + String(giftData.name || giftId).slice(0, 80), createdAt: now });
-      if (liveRef) tx.update(liveRef, { totalGiftsNxc: FieldValue.increment(price) });
+      if (liveRef) tx.update(liveRef, { totalGiftsNxc: liveGiftTotal + price });
       tx.create(opRef, { uid, type: 'gift', recipientUid, giftId, amountNxc: price, createdAt: now });
       tx.create(notificationRef, { recipientUid, actorUid: uid, actorName: String(senderData.displayName || '').slice(0, 80), type: 'gift', title: 'وصلتك هدية ' + String(giftData.name || giftId).slice(0, 80), body: 'أرسل لك أحد الأعضاء هدية بقيمة ' + price + ' NXC.', targetModule: liveSessionId ? 'live' : 'wallet', targetId: liveSessionId || uid, read: false, createdAt: now });
       return { status: 'sent', duplicate: false, amountNxc: price };
@@ -711,7 +715,9 @@ export const unlockPaidNoxVideo = onCall(
         earningsDiamonds: nextCreatorDiamonds, updatedAt: now,
       });
       tx.create(unlockRef, { userId: uid, videoId, authorUid, amountNxc: price, createdAt: now });
-      tx.update(videoRef, { unlocksCount: FieldValue.increment(1) });
+      const unlocksCount = safeWalletAmount(data.unlocksCount || 0) + 1;
+      if (!Number.isSafeInteger(unlocksCount)) throw new HttpsError('failed-precondition', 'عداد فتح الفيديو تجاوز الحد الآمن.');
+      tx.update(videoRef, { unlocksCount });
       tx.create(debitRef, { uid, counterpartyUid: authorUid, type: 'video_unlock', amountNxc: price, direction: 'debit', referenceId: videoId, idempotencyKey: key + ':debit', note: 'فتح فيديو مدفوع', createdAt: now });
       tx.create(firestore.collection('wallet_transactions').doc(opId + '_credit'), {
         uid: authorUid, counterpartyUid: uid, type: 'video_earning', amountNxc: price,
@@ -826,8 +832,13 @@ export const purchaseNoxStoreProduct = onCall(
         status: 'pending', trackingNote: paymentMethod === 'cash' ? 'الدفع كاش عند الاستلام' : 'تم الدفع بعملة نوكس (NXC)',
         createdAt: now, updatedAt: now,
       };
-      tx.update(productRef, { stock: stock - quantity, salesCount: safeWalletAmount(prod.salesCount || 0) + quantity, updatedAt: now });
-      tx.update(merchantRef, { salesCount: safeWalletAmount(merchant.data()?.salesCount || 0) + quantity, updatedAt: now });
+      const productSales = safeWalletAmount(prod.salesCount || 0) + quantity;
+      const merchantSales = safeWalletAmount(merchant.data()?.salesCount || 0) + quantity;
+      if (![productSales, merchantSales].every(Number.isSafeInteger)) {
+        throw new HttpsError('failed-precondition', 'عداد المبيعات تجاوز الحد الآمن.');
+      }
+      tx.update(productRef, { stock: stock - quantity, salesCount: productSales, updatedAt: now });
+      tx.update(merchantRef, { salesCount: merchantSales, updatedAt: now });
       tx.create(orderRef, order);
       tx.create(opRef, { uid, type: 'store_purchase', orderId, productId, quantity, totalNxc: paymentMethod === 'nxc' ? totalNxc : 0, createdAt: now });
       return { status: 'created', duplicate: false, orderId, balanceNxc: balanceAfter, order: {
@@ -886,6 +897,7 @@ export const claimNoxDailyCheckin = onCall(
       }
       if (previous.lastCheckinDateKey === todayKey) throw new HttpsError('failed-precondition', 'حالة مكافأة اليوم غير متطابقة؛ يلزم فحص السجل.');
       const streakCount = previous.lastCheckinDateKey === yesterday ? safeWalletAmount(previous.streakCount || 0) + 1 : 1;
+      if (!Number.isSafeInteger(streakCount)) throw new HttpsError('failed-precondition', 'عداد الاستمرارية تجاوز الحد الآمن.');
       const amountNxc = 50;
       const xpAwarded = 25;
       const walletData = wallet.data()!;

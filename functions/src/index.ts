@@ -91,7 +91,9 @@ async function requireWalletAdmin(uid: string, token: unknown): Promise<void> {
   const claims = token && typeof token === 'object' ? token as Record<string, unknown> : {};
   if (claims.admin === true) return;
   const adminDoc = await firestore.collection('admins').doc(uid).get();
-  if (!adminDoc.exists) throw new HttpsError('permission-denied', 'غير مصرح بمراجعة العمليات المالية.');
+  if (!adminDoc.exists || adminDoc.data()?.active !== true) {
+    throw new HttpsError('permission-denied', 'غير مصرح بمراجعة العمليات المالية.');
+  }
 }
 
 export const submitOrangeCashRecharge = onCall(

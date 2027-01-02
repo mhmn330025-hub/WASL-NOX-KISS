@@ -2,9 +2,9 @@ import { getApps, initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
-if (getApps().length === 0) initializeApp();
-
-const firestore = getFirestore();
+const app = getApps().length === 0 ? initializeApp() : getApps()[0];
+// Must match firebase-applet-config.json; the app uses a named Firestore database.
+const firestore = getFirestore(app, 'ai-studio-e45d3248-ce58-4bc6-b3d5-ec1990111d39');
 const WELCOME_BONUS_NXC = 100;
 
 export const ensureWelcomeWallet = onCall(

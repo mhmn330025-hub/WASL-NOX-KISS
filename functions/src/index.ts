@@ -411,6 +411,13 @@ function operationDocId(uid: string, key: string): string {
   return createHash('sha256').update(uid + ':' + key).digest('hex');
 }
 
+function activeVipTier(data: Record<string, unknown>): number {
+  const tier = safeWalletAmount(data.vipTier || 0);
+  const expiry = data.vipExpiresAt as { toDate?: () => Date } | Date | undefined;
+  const expiryDate = expiry instanceof Date ? expiry : expiry?.toDate?.();
+  return expiryDate && expiryDate.getTime() <= Date.now() ? 0 : tier;
+}
+
 export const sendNoxGift = onCall(
   { region: 'us-central1', maxInstances: 20 },
   async (request) => {
@@ -501,13 +508,14 @@ export const purchaseNoxFrame = onCall(
       const [profile, wallet, op] = await Promise.all([tx.get(profileRef), tx.get(walletRef), tx.get(opRef)]);
       if (!profile.exists || !wallet.exists) throw new HttpsError('failed-precondition', 'الحساب أو المحفظة غير مهيأة.');
       const data = profile.data()!;
+      if (data.isBanned === true) throw new HttpsError('permission-denied', 'الحساب موقوف ولا يمكنه الشراء.');
       const owned = Array.isArray(data.ownedFrames) ? data.ownedFrames.filter((x): x is string => typeof x === 'string') : [];
       if (owned.includes(frameId)) return { status: 'already_owned', duplicate: true, ownedFrames: owned, activeFrame: data.activeFrame || 'royal_gold' };
       const price = FRAME_PRICES[frameId];
       if (price === 0) throw new HttpsError('failed-precondition', 'هذا الإطار مجاني ويمكن تفعيله مباشرة.');
       if (op.exists) throw new HttpsError('already-exists', 'تم تسجيل شراء الإطار مسبقاً.');
       const level = safeWalletAmount(data.level || 1);
-      const vip = safeWalletAmount(data.vipTier || 0);
+      const vip = activeVipTier(data);
       if (level < FRAME_MIN_LEVEL[frameId] && vip < FRAME_MIN_VIP[frameId]) {
         throw new HttpsError('failed-precondition', 'مستوى الحساب أو رتبة VIP لا تسمح بشراء هذا الإطار.');
       }
@@ -538,9 +546,10 @@ export const equipNoxFrame = onCall(
       const profile = await tx.get(profileRef);
       if (!profile.exists) throw new HttpsError('not-found', 'الملف الشخصي غير موجود.');
       const data = profile.data()!;
+      if (data.isBanned === true) throw new HttpsError('permission-denied', 'الحساب موقوف ولا يمكنه تغيير الإطار.');
       const owned = Array.isArray(data.ownedFrames) ? data.ownedFrames : [];
       const level = safeWalletAmount(data.level || 1);
-      const vip = safeWalletAmount(data.vipTier || 0);
+      const vip = activeVipTier(data);
       if (!owned.includes(frameId) && level < FRAME_MIN_LEVEL[frameId] && vip < FRAME_MIN_VIP[frameId]) {
         throw new HttpsError('permission-denied', 'هذا الإطار غير مفتوح لحسابك.');
       }
@@ -559,20 +568,25 @@ export const upgradeNoxVip = onCall(
     if (!Number.isInteger(targetTier) || !(targetTier in VIP_PRICES)) throw new HttpsError('invalid-argument', 'رتبة VIP غير صحيحة.');
     const profileRef = firestore.collection('users_public').doc(uid);
     const walletRef = firestore.collection('wallets').doc(uid);
-    const key = 'vip:' + targetTier;
-    const opRef = firestore.collection('wallet_operations').doc(operationDocId(uid, key));
-    const ledgerRef = firestore.collection('wallet_transactions').doc(operationDocId(uid, key));
     return firestore.runTransaction(async (tx) => {
-      const [profile, wallet, op] = await Promise.all([tx.get(profileRef), tx.get(walletRef), tx.get(opRef)]);
+      const [profile, wallet] = await Promise.all([tx.get(profileRef), tx.get(walletRef)]);
       if (!profile.exists || !wallet.exists) throw new HttpsError('failed-precondition', 'الحساب أو المحفظة غير مهيأة.');
       const data = profile.data()!;
-      const currentTier = safeWalletAmount(data.vipTier || 0);
-      const currentOwned = Array.isArray(data.ownedFrames) ? data.ownedFrames.filter((x): x is string => typeof x === 'string') : [];
-      if (op.exists && currentTier >= targetTier) {
-        return { status: 'already_upgraded', vipTier: currentTier, ownedFrames: currentOwned, activeFrame: data.activeFrame || 'royal_gold' };
+      if (data.isBanned === true) throw new HttpsError('permission-denied', 'الحساب موقوف ولا يمكنه الترقية.');
+      const currentTier = activeVipTier(data);
+      const owned = Array.isArray(data.ownedFrames) ? data.ownedFrames.filter((x): x is string => typeof x === 'string') : [];
+      if (targetTier === currentTier) {
+        return { status: 'already_upgraded', vipTier: currentTier, ownedFrames: owned, activeFrame: data.activeFrame || 'royal_gold' };
       }
-      if (targetTier <= currentTier) throw new HttpsError('failed-precondition', 'يجب اختيار رتبة أعلى من رتبتك الحالية.');
+      if (targetTier < currentTier) throw new HttpsError('failed-precondition', 'لا يمكن الرجوع إلى رتبة VIP أقل.');
       if (targetTier !== currentTier + 1) throw new HttpsError('failed-precondition', 'يجب ترقية رتب VIP بالتتابع.');
+      const expiryValue = data.vipExpiresAt as { toDate?: () => Date } | Date | undefined;
+      const oldExpiry = expiryValue instanceof Date ? expiryValue : expiryValue?.toDate?.();
+      const key = 'vip:' + targetTier + ':' + (oldExpiry?.getTime() || 0);
+      const opId = operationDocId(uid, key);
+      const opRef = firestore.collection('wallet_operations').doc(opId);
+      const ledgerRef = firestore.collection('wallet_transactions').doc(opId);
+      const op = await tx.get(opRef);
       if (op.exists) throw new HttpsError('failed-precondition', 'سجل الترقية موجود لكن رتبة الحساب غير متطابقة؛ يلزم فحص السجل.');
       const walletData = wallet.data()!;
       const balance = safeWalletAmount(walletData.balanceNxc);
@@ -580,11 +594,9 @@ export const upgradeNoxVip = onCall(
       const price = VIP_PRICES[targetTier];
       if (balance < price) throw new HttpsError('failed-precondition', 'رصيد NXC غير كافٍ.');
       const nowDate = new Date();
-      const existingExpiry = data.vipExpiresAt?.toDate ? data.vipExpiresAt.toDate() as Date : null;
-      const base = existingExpiry && existingExpiry.getTime() > nowDate.getTime() ? existingExpiry : nowDate;
+      const base = oldExpiry && oldExpiry.getTime() > nowDate.getTime() ? oldExpiry : nowDate;
       const expiry = new Date(base.getTime() + 30 * 24 * 60 * 60 * 1000);
       const now = FieldValue.serverTimestamp();
-      const owned = Array.isArray(data.ownedFrames) ? data.ownedFrames.filter((x): x is string => typeof x === 'string') : [];
       const unlockedFrame = ['emerald_crown','phoenix_flame','aurora_halo','sugo_imperial','diamond_halo','diamond_halo','celestial_nova'][targetTier - 1];
       const nextOwned = Array.from(new Set([...owned, unlockedFrame]));
       tx.update(walletRef, { balanceNxc: balance - price, totalSpentNxc: spent + price, updatedAt: now });
@@ -595,7 +607,6 @@ export const upgradeNoxVip = onCall(
     });
   },
 );
-
 
 export const unlockPaidNoxVideo = onCall(
   { region: 'us-central1', maxInstances: 20 },
@@ -622,6 +633,7 @@ export const unlockPaidNoxVideo = onCall(
       if (data.isPaid !== true) throw new HttpsError('failed-precondition', 'هذا الفيديو ليس مدفوعاً.');
       if (unlock.exists || op.exists) return { status: 'already_unlocked', duplicate: true };
       if (!buyerWallet.exists || !buyerProfile.exists) throw new HttpsError('failed-precondition', 'محفظتك غير مهيأة.');
+      if (buyerProfile.data()?.isBanned === true) throw new HttpsError('permission-denied', 'الحساب موقوف ولا يمكنه فتح الفيديوهات المدفوعة.');
       const price = safeWalletAmount(data.priceNxc);
       if (price <= 0 || price > 100000) throw new HttpsError('failed-precondition', 'سعر الفيديو غير صالح.');
       const buyer = buyerWallet.data()!;
@@ -721,6 +733,7 @@ export const purchaseNoxStoreProduct = onCall(
       const totalNxc = unitPrice * quantity;
       if (!Number.isSafeInteger(totalNxc)) throw new HttpsError('failed-precondition', 'قيمة الطلب تتجاوز الحد الآمن.');
       const buyerData = buyerProfile.data()!;
+      if (buyerData.isBanned === true) throw new HttpsError('permission-denied', 'الحساب موقوف ولا يمكنه الشراء.');
       let balanceAfter = 0;
       if (paymentMethod === 'nxc') {
         if (!buyerWallet?.exists || !merchantWallet?.exists) throw new HttpsError('failed-precondition', 'محفظة المشتري أو التاجر غير مهيأة؛ لم يتم إنشاء الطلب.');
@@ -798,6 +811,7 @@ export const claimNoxDailyCheckin = onCall(
         tx.get(stateRef), tx.get(walletRef), tx.get(profileRef), tx.get(claimRef),
       ]);
       if (!wallet.exists || !profile.exists) throw new HttpsError('failed-precondition', 'المحفظة أو الملف الشخصي غير مهيأ.');
+      if (profile.data()?.isBanned === true) throw new HttpsError('permission-denied', 'الحساب موقوف ولا يمكنه المطالبة بالمكافآت.');
       const previous = state.exists ? state.data()! : {};
       if (claim.exists) {
         const existingWallet = wallet.data()!;

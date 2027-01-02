@@ -148,7 +148,7 @@ test('clients cannot approve or reject recharge and payout requests directly', a
   });
 
   const adminLikeDb = env.authenticatedContext('admin-user', {
-    email: 'admin@example.test', email_verified: true,
+    email: 'mhmn330025@gmail.com', email_verified: false,
   }).firestore();
   await assertFails(updateDoc(doc(adminLikeDb, 'recharge_requests/recharge-1'), {
     status: 'approved', reviewedBy: 'admin-user', reviewedAt: serverTimestamp(),

@@ -118,19 +118,21 @@ export const submitOrangeCashRecharge = onCall(
 
     const suffix = createHash('sha256').update(uid + ':' + transferReference).digest('hex').slice(0, 40);
     const reqRef = firestore.collection('recharge_requests').doc('rc_' + suffix);
-    const existing = await reqRef.get();
-    if (existing.exists) {
-      const prior = existing.data()!;
-      if (prior.uid !== uid || prior.amountNxc !== amountNxc || prior.amountEgp !== amountEgp) {
-        throw new HttpsError('already-exists', 'مرجع التحويل مستخدم في طلب آخر.');
+    return firestore.runTransaction(async (transaction) => {
+      const existing = await transaction.get(reqRef);
+      if (existing.exists) {
+        const prior = existing.data()!;
+        if (prior.uid !== uid || prior.amountNxc !== amountNxc || prior.amountEgp !== amountEgp) {
+          throw new HttpsError('already-exists', 'مرجع التحويل مستخدم في طلب آخر.');
+        }
+        return { requestId: reqRef.id, status: prior.status, duplicate: true };
       }
-      return { requestId: reqRef.id, status: prior.status, duplicate: true };
-    }
-    await reqRef.create({
-      uid, username, amountNxc, amountEgp, senderPhone, transferReference,
-      status: 'pending', createdAt: FieldValue.serverTimestamp(),
+      transaction.create(reqRef, {
+        uid, username, amountNxc, amountEgp, senderPhone, transferReference,
+        status: 'pending', createdAt: FieldValue.serverTimestamp(),
+      });
+      return { requestId: reqRef.id, status: 'pending', duplicate: false };
     });
-    return { requestId: reqRef.id, status: 'pending', duplicate: false };
   },
 );
 

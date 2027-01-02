@@ -243,7 +243,7 @@ export function WalletModule({
     }
   };
 
-  const currentBalance = wallet?.balanceNxc ?? 100;
+  const currentBalance = wallet?.balanceNxc;
   const currentDiamonds = wallet?.earningsDiamonds ?? 0;
   const estimatedEgp = calculateEgpFromDiamonds(currentDiamonds);
   const payoutProgressPct = Math.min(100, Math.round((currentDiamonds / MIN_PAYOUT_DIAMONDS) * 100));
@@ -274,7 +274,7 @@ export function WalletModule({
             {currentVip ? <NoxVipBadge vipTier={currentVip.tier} /> : null}
           </div>
           <div className="text-3xl font-bold font-mono-num text-nox-gradient">
-            {currentBalance.toLocaleString()} NXC
+            {currentBalance === undefined ? '—' : currentBalance.toLocaleString()} NXC
           </div>
           <div className="text-[11px] text-[var(--nox-muted)]">
             جاهز للهدايا، البث المباشر، ترقية VIP، وفتح الإطارات الفاخرة

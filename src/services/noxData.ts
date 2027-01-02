@@ -2385,12 +2385,14 @@ export async function submitCreatorPayoutRequest(params: {
   if (destination.length < 4 || destination.length > 140) {
     throw new Error('يرجى إدخال رقم المحفظة أو الحساب البنكي بشكل صحيح.');
   }
+  const pending = beginPendingIdempotentAction('creator_payout', [diamondsRequested, params.method, destination].join(':'));
   await submitCreatorPayout({
     diamondsRequested,
     method: params.method,
     destination,
-    idempotencyKey: crypto.randomUUID(),
+    idempotencyKey: pending.idempotencyKey,
   });
+  pending.complete();
 }
 
 export async function fetchPayoutRequests(

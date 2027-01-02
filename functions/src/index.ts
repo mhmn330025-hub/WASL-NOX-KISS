@@ -777,10 +777,23 @@ export const claimNoxDailyCheckin = onCall(
       const [state, wallet, profile, claim] = await Promise.all([
         tx.get(stateRef), tx.get(walletRef), tx.get(profileRef), tx.get(claimRef),
       ]);
-      if (claim.exists) throw new HttpsError('already-exists', 'تم استلام مكافأة اليوم بالفعل.');
       if (!wallet.exists || !profile.exists) throw new HttpsError('failed-precondition', 'المحفظة أو الملف الشخصي غير مهيأ.');
       const previous = state.exists ? state.data()! : {};
-      if (previous.lastCheckinDateKey === todayKey) throw new HttpsError('already-exists', 'تم استلام مكافأة اليوم بالفعل.');
+      if (claim.exists) {
+        const existingWallet = wallet.data()!;
+        const existingProfile = profile.data()!;
+        const currentStreak = safeWalletAmount(previous.streakCount || claim.data()?.streakDay || 1);
+        const currentXp = safeWalletAmount(existingProfile.xp || 0);
+        return {
+          ok: true, category: 'checkin', claimKey: 'checkin_' + todayKey,
+          amountNxc: 50, xpAwarded: 25, streakDay: Math.min(30, currentStreak),
+          note: 'هدية التطبيق اليومية · 50 عملة نوكس',
+          balanceNxc: safeWalletAmount(existingWallet.balanceNxc),
+          xp: currentXp, level: safeWalletAmount(existingProfile.level || 1),
+          snapshot: { todayKey, streakCount: currentStreak, checkedInToday: true, questProgress: {}, claimedQuestIds: [], freeWheelUsedToday: false, arcadeWinsToday: 0 },
+        };
+      }
+      if (previous.lastCheckinDateKey === todayKey) throw new HttpsError('failed-precondition', 'حالة مكافأة اليوم غير متطابقة؛ يلزم فحص السجل.');
       const streakCount = previous.lastCheckinDateKey === yesterday ? safeWalletAmount(previous.streakCount || 0) + 1 : 1;
       const amountNxc = 50;
       const xpAwarded = 25;

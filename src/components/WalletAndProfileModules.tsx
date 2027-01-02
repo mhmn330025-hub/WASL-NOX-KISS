@@ -158,6 +158,8 @@ export function WalletModule({
 
   const handleSubmitRecharge = async (e: FormEvent) => {
     e.preventDefault();
+    setBanner('كتالوج الباقات جاهز، لكن الشحن المالي متوقف حتى نشر محفظة Supabase ومسار مراجعة التحويلات الآمن.');
+    return;
     setSubmitting(true);
     setBanner(null);
     try {
@@ -403,7 +405,7 @@ export function WalletModule({
                     <div className="text-sm font-mono-num text-[#E1306C] mt-1">
                       {pkg.amountNxc + pkg.bonusNxc} NXC
                     </div>
-                    <div className="text-[11px] text-[var(--nox-muted)] font-mono-num">{pkg.priceEgp} EGP</div>
+                    <div className="text-[11px] text-[var(--nox-muted)] font-mono-num">$ {pkg.priceUsd} USD</div>
                   </button>
                 ))}
               </div>
@@ -461,10 +463,10 @@ export function WalletModule({
 
               <button
                 type="submit"
-                disabled={submitting}
-                className="w-full py-3 rounded-full bg-nox-gradient hover:opacity-95 text-white font-bold text-xs cursor-pointer disabled:opacity-60"
+                disabled={true}
+                className="w-full py-3 rounded-full bg-nox-gradient text-white font-bold text-xs cursor-not-allowed opacity-60"
               >
-                {submitting ? 'جارٍ الإرسال...' : 'إرسال طلب الشحن للمراجعة'}
+                الشحن غير متاح حتى تفعيل المراجعة الآمنة
               </button>
             </form>
           </section>

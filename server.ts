@@ -8,7 +8,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI } from '@google/genai';
 import { getPostgresReadinessStatus } from './server/integrations/postgres';
 import { verifyFirebaseIdToken } from './server/auth/firebaseIdToken';
-import { ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions } from './server/integrations/supabaseWallet';
+import { ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions, sendNoxGift } from './server/integrations/supabaseWallet';
 
 dotenv.config();
 
@@ -3612,6 +3612,39 @@ app.get('/api/v1/nxc-wallet/transactions', async (req: Request, res: Response) =
     res.status(200).json({ ok: true, transactions });
   } catch {
     res.status(503).json({ error: 'سجل محفظة NXC غير متاح حالياً.' });
+  }
+});
+
+
+app.post('/api/v1/nxc-wallet/gifts/send', async (req: Request, res: Response) => {
+  const senderUid = await getVerifiedFirebaseUid(req);
+  if (!senderUid) {
+    res.status(401).json({ error: 'جلسة Firebase غير صالحة.' });
+    return;
+  }
+  const { recipientUid, giftId, contextLabel, liveSessionId, idempotencyKey } = req.body ?? {};
+  if (typeof recipientUid !== 'string' || recipientUid.length < 1 || recipientUid.length > 128 ||
+      typeof giftId !== 'string' || giftId.length < 1 || giftId.length > 64 ||
+      typeof contextLabel !== 'string' || contextLabel.length > 80 ||
+      typeof idempotencyKey !== 'string' || idempotencyKey.length < 16 || idempotencyKey.length > 128 ||
+      (liveSessionId !== undefined && (typeof liveSessionId !== 'string' || liveSessionId.length > 128))) {
+    res.status(400).json({ error: 'بيانات الهدية غير صالحة.' });
+    return;
+  }
+  if (!checkRateLimit(`nxc-gift:${senderUid}`, 30, 60_000)) {
+    res.status(429).json({ error: 'طلبات الهدايا كثيرة. حاول مرة أخرى بعد قليل.' });
+    return;
+  }
+  try {
+    const result = await sendNoxGift(senderUid, {
+      recipientUid, giftId, contextLabel, idempotencyKey,
+      ...(typeof liveSessionId === 'string' ? { liveSessionId } : {}),
+    });
+    res.status(200).json({ gift: result });
+  } catch {
+    // Includes unprovisioned schema, unknown/inactive catalog entries, and insufficient balance.
+    // Never substitute the old Firestore or process-memory wallet.
+    res.status(503).json({ error: 'إرسال الهدايا غير متاح حتى اكتمال تجهيز محفظة NXC الأساسية.' });
   }
 });
 

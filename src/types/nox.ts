@@ -566,7 +566,8 @@ export interface NoxPackage {
   title: string;
   amountNxc: number;
   bonusNxc: number;
-  priceEgp: number;
+  priceUsd: number;
+  priceEgp?: number;
   active: boolean;
   updatedAt: string;
 }

@@ -236,6 +236,8 @@ export function WalletModule({
   const currentBalance = wallet?.balanceNxc;
   const wealth = getWealthStats(session.profile);
   const currentVip = getVipSpec(session.profile.vipTier);
+  // Purchases remain disabled until atomic Supabase RPCs and end-to-end tests are deployed.
+  const vipPurchasesEnabled = false;
 
   const sortedLeaderboard = [...leaderboard].sort((a, b) => {
     if (leaderMode === 'supporters') {
@@ -264,7 +266,7 @@ export function WalletModule({
             {currentBalance === undefined ? '—' : currentBalance.toLocaleString()} NXC
           </div>
           <div className="text-[11px] text-[var(--nox-muted)]">
-            جاهز للهدايا، البث المباشر، ترقية VIP، وفتح الإطارات الفاخرة
+            عمليات الشراء والخصم تُفعّل بعد اكتمال ربط محفظة الإنتاج واختبارها.
           </div>
         </div>
 
@@ -778,7 +780,7 @@ export function WalletModule({
 
                     <button
                       type="button"
-                      disabled={isCurrent || upgradingVip === vip.tier}
+                      disabled={isCurrent || upgradingVip === vip.tier || !vipPurchasesEnabled}
                       onClick={() => handleUpgradeVip(vip.tier)}
                       className={`w-full py-2.5 rounded-full text-xs font-bold cursor-pointer disabled:opacity-55 ${
                         isCurrent
@@ -788,6 +790,8 @@ export function WalletModule({
                     >
                       {isCurrent
                         ? 'مُفعّل بحسابك ✓'
+                        : !vipPurchasesEnabled
+                        ? 'الترقية غير متاحة حالياً'
                         : upgradingVip === vip.tier
                         ? 'جارٍ الترقية...'
                         : `ترقية الآن (${vip.priceNxc} NXC)`}

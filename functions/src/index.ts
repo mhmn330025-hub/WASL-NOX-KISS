@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { getApps, initializeApp } from 'firebase-admin/app';
-import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { FieldValue, getFirestore, type DocumentReference } from 'firebase-admin/firestore';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 
 const app = getApps().length === 0 ? initializeApp() : getApps()[0];
@@ -916,7 +916,7 @@ export const updateNoxStoreOrderStatus = onCall(
       }
       if (current === target) return { status: current, duplicate: true };
       if (['delivered', 'cancelled'].includes(current)) throw new HttpsError('failed-precondition', 'الطلب مغلق بالفعل.');
-      let refund: { buyerRef: FirebaseFirestore.DocumentReference; merchantRef: FirebaseFirestore.DocumentReference; buyerBalance: number; buyerSpent: number; merchantBalance: number; merchantEarned: number; amount: number } | null = null;
+      let refund: { buyerRef: DocumentReference; merchantRef: DocumentReference; buyerBalance: number; buyerSpent: number; merchantBalance: number; merchantEarned: number; amount: number } | null = null;
       if (target === 'cancelled' && order.paymentMethod === 'nxc') {
         const amount = safeWalletAmount(order.totalNxc);
         if (amount <= 0) throw new HttpsError('failed-precondition', 'قيمة الطلب المدفوعة غير صالحة؛ لا يمكن إتمام الإلغاء.');

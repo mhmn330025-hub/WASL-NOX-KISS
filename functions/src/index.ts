@@ -917,24 +917,43 @@ export const updateNoxStoreOrderStatus = onCall(
       if (current === target) return { status: current, duplicate: true };
       if (['delivered', 'cancelled'].includes(current)) throw new HttpsError('failed-precondition', 'الطلب مغلق بالفعل.');
       let refund: { buyerRef: DocumentReference; merchantRef: DocumentReference; buyerBalance: number; buyerSpent: number; merchantBalance: number; merchantEarned: number; amount: number } | null = null;
-      if (target === 'cancelled' && order.paymentMethod === 'nxc') {
-        const amount = safeWalletAmount(order.totalNxc);
-        if (amount <= 0) throw new HttpsError('failed-precondition', 'قيمة الطلب المدفوعة غير صالحة؛ لا يمكن إتمام الإلغاء.');
-        const buyerWalletRef = firestore.collection('wallets').doc(order.buyerUid);
-        const merchantWalletRef = firestore.collection('wallets').doc(order.merchantUid);
-        const [buyerWallet, merchantWallet] = await Promise.all([tx.get(buyerWalletRef), tx.get(merchantWalletRef)]);
-        if (!buyerWallet.exists || !merchantWallet.exists) throw new HttpsError('failed-precondition', 'تعذر العثور على محفظة طرف من أطراف الطلب؛ لم يتم الإلغاء.');
-        const buyerData = buyerWallet.data()!;
-        const merchantData = merchantWallet.data()!;
-        const buyerBalance = safeWalletAmount(buyerData.balanceNxc);
-        const buyerSpent = safeWalletAmount(buyerData.totalSpentNxc);
-        const merchantBalance = safeWalletAmount(merchantData.balanceNxc);
-        const merchantEarned = safeWalletAmount(merchantData.totalEarnedNxc);
-        if (buyerSpent < amount || merchantBalance < amount || merchantEarned < amount ||
-            !Number.isSafeInteger(buyerBalance + amount)) {
-          throw new HttpsError('failed-precondition', 'لا يمكن عكس دفعة الطلب دون إنشاء رصيد سالب؛ يلزم تسوية مالية يدوية.');
+      let inventoryRollback: { productRef: DocumentReference; stock: number; salesCount: number; quantity: number; merchantRef: DocumentReference; merchantSalesCount: number | null } | null = null;
+      if (target === 'cancelled') {
+        const productRef = firestore.collection('store_products').doc(order.productId);
+        const merchantRef = firestore.collection('store_merchants').doc(order.merchantUid);
+        const [productSnap, merchantSnap] = await Promise.all([tx.get(productRef), tx.get(merchantRef)]);
+        if (!productSnap.exists) throw new HttpsError('failed-precondition', 'المنتج غير موجود لإرجاع الكمية للمخزون؛ يلزم تدخل الإدارة.');
+        const productData = productSnap.data()!;
+        const quantity = safeWalletAmount(order.quantity);
+        const stock = safeWalletAmount(productData.stock);
+        const salesCount = safeWalletAmount(productData.salesCount || 0);
+        if (quantity <= 0 || salesCount < quantity || !Number.isSafeInteger(stock + quantity)) {
+          throw new HttpsError('failed-precondition', 'بيانات المخزون غير متطابقة؛ لم يتم إلغاء الطلب.');
         }
-        refund = { buyerRef: buyerWalletRef, merchantRef: merchantWalletRef, buyerBalance, buyerSpent, merchantBalance, merchantEarned, amount };
+        const merchantSalesCount = merchantSnap.exists ? safeWalletAmount(merchantSnap.data()?.salesCount || 0) : null;
+        if (merchantSalesCount !== null && merchantSalesCount < quantity) {
+          throw new HttpsError('failed-precondition', 'عداد مبيعات المتجر غير متطابق؛ لم يتم إلغاء الطلب.');
+        }
+        inventoryRollback = { productRef, stock, salesCount, quantity, merchantRef, merchantSalesCount };
+        if (order.paymentMethod === 'nxc') {
+          const amount = safeWalletAmount(order.totalNxc);
+          if (amount <= 0) throw new HttpsError('failed-precondition', 'قيمة الطلب المدفوعة غير صالحة؛ لا يمكن إتمام الإلغاء.');
+          const buyerWalletRef = firestore.collection('wallets').doc(order.buyerUid);
+          const merchantWalletRef = firestore.collection('wallets').doc(order.merchantUid);
+          const [buyerWallet, merchantWallet] = await Promise.all([tx.get(buyerWalletRef), tx.get(merchantWalletRef)]);
+          if (!buyerWallet.exists || !merchantWallet.exists) throw new HttpsError('failed-precondition', 'تعذر العثور على محفظة طرف من أطراف الطلب؛ لم يتم الإلغاء.');
+          const buyerData = buyerWallet.data()!;
+          const merchantData = merchantWallet.data()!;
+          const buyerBalance = safeWalletAmount(buyerData.balanceNxc);
+          const buyerSpent = safeWalletAmount(buyerData.totalSpentNxc);
+          const merchantBalance = safeWalletAmount(merchantData.balanceNxc);
+          const merchantEarned = safeWalletAmount(merchantData.totalEarnedNxc);
+          if (buyerSpent < amount || merchantBalance < amount || merchantEarned < amount ||
+              !Number.isSafeInteger(buyerBalance + amount)) {
+            throw new HttpsError('failed-precondition', 'لا يمكن عكس دفعة الطلب دون إنشاء رصيد سالب؛ يلزم تسوية مالية يدوية.');
+          }
+          refund = { buyerRef: buyerWalletRef, merchantRef: merchantWalletRef, buyerBalance, buyerSpent, merchantBalance, merchantEarned, amount };
+        }
       }
       const now = FieldValue.serverTimestamp();
       if (refund) {
@@ -958,6 +977,19 @@ export const updateNoxStoreOrderStatus = onCall(
           amountNxc: refund.amount, direction: 'debit', referenceId: orderId,
           idempotencyKey: 'store_refund:' + orderId + ':merchant', note: 'عكس إيراد طلب متجر ملغي', createdAt: now,
         });
+      }
+      if (inventoryRollback) {
+        tx.update(inventoryRollback.productRef, {
+          stock: inventoryRollback.stock + inventoryRollback.quantity,
+          salesCount: inventoryRollback.salesCount - inventoryRollback.quantity,
+          updatedAt: now,
+        });
+        if (inventoryRollback.merchantSalesCount !== null) {
+          tx.update(inventoryRollback.merchantRef, {
+            salesCount: inventoryRollback.merchantSalesCount - inventoryRollback.quantity,
+            updatedAt: now,
+          });
+        }
       }
       tx.update(orderRef, {
         status: target,

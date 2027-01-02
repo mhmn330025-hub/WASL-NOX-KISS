@@ -37,6 +37,7 @@ import {
   unlockPaidNoxVideoSecure,
   purchaseNoxStoreProductSecure,
   claimNoxDailyCheckinSecure,
+  getNoxDailyRewardsStateSecure,
   ensureFirestoreOnline,
   handleFirestoreError,
   isFirestoreOfflineError,
@@ -2507,6 +2508,7 @@ function emptyDailyRewardsSnapshot(): NoxDailyRewardsSnapshot {
 }
 
 export async function fetchDailyRewardsState(session: NoxSessionUser): Promise<NoxDailyRewardsSnapshot> {
+  if (session.authMode === 'firebase') return getNoxDailyRewardsStateSecure();
   try {
     const token = await getClientAuthToken(session.token);
     if (!token) return emptyDailyRewardsSnapshot();
@@ -2529,107 +2531,6 @@ export async function recordQuestProgressEvent(
   return null;
 }
 
-async function syncFirebaseRewardToFirestore(
-  session: NoxSessionUser,
-  params: {
-    category: NoxRewardCategory;
-    claimKey: string;
-    amountNxc: number;
-    xpAwarded: number;
-    streakDay?: number;
-    note?: string;
-  },
-): Promise<{ balanceNxc?: number; xp?: number; level?: number }> {
-  if (session.authMode !== 'firebase') return {};
-  const safeClaimId = `${session.uid}_${params.claimKey}`
-    .replace(/[^a-zA-Z0-9_-]/g, '_')
-    .slice(0, 120);
-  const clampedNxc = Math.max(0, Math.min(100, Math.round(params.amountNxc)));
-  const clampedXp = Math.max(0, Math.min(250, Math.round(params.xpAwarded)));
-
-  try {
-    return await runTransaction(db, async (tx) => {
-      const claimRef = doc(db, 'reward_claims', safeClaimId);
-      const userRef = doc(db, 'users_public', session.uid);
-      const walletRef = doc(db, 'wallets', session.uid);
-
-      const [claimSnap, userSnap, walletSnap] = await Promise.all([
-        tx.get(claimRef),
-        tx.get(userRef),
-        clampedNxc > 0 ? tx.get(walletRef) : Promise.resolve(null),
-      ]);
-
-      if (claimSnap.exists()) {
-        return {
-          balanceNxc: walletSnap && walletSnap.exists() ? Number(walletSnap.data().balanceNxc || 0) : undefined,
-          xp: userSnap.exists() ? Number(userSnap.data().xp || 0) : undefined,
-          level: userSnap.exists() ? Number(userSnap.data().level || 1) : undefined,
-        };
-      }
-
-      const existingXp = userSnap.exists() ? Number(userSnap.data().xp || 0) : session.profile.xp || 0;
-      const existingLevel = userSnap.exists() ? Number(userSnap.data().level || 1) : session.profile.level || 1;
-      const nextXp = existingXp + clampedXp;
-      const nextLevel = Math.min(
-        existingLevel + 2,
-        Math.max(existingLevel, calculateLevelFromXp(nextXp)),
-      );
-
-      tx.set(claimRef, {
-        uid: session.uid,
-        category: params.category,
-        claimKey: params.claimKey,
-        amountNxc: clampedNxc,
-        xpAwarded: clampedXp,
-        ...(params.streakDay ? { streakDay: params.streakDay } : {}),
-        ...(params.note ? { note: params.note.slice(0, 160) } : {}),
-        createdAt: serverTimestamp(),
-      });
-
-      if (userSnap.exists()) {
-        tx.update(userRef, {
-          xp: nextXp,
-          level: nextLevel,
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      let nextBalance: number | undefined;
-      if (clampedNxc > 0 && walletSnap && walletSnap.exists()) {
-        const curBalance = Number(walletSnap.data().balanceNxc || 0);
-        const curEarned = Number(walletSnap.data().totalEarnedNxc || 0);
-        nextBalance = curBalance + clampedNxc;
-        tx.update(walletRef, {
-          balanceNxc: nextBalance,
-          totalEarnedNxc: curEarned + clampedNxc,
-          lastRewardClaimId: safeClaimId,
-          updatedAt: serverTimestamp(),
-        });
-        tx.set(doc(collection(db, 'wallet_transactions')), {
-          uid: session.uid,
-          type: 'game_reward',
-          amountNxc: clampedNxc,
-          direction: 'credit',
-          referenceId: safeClaimId,
-          idempotencyKey: safeClaimId,
-          note: (params.note || 'هدية التطبيق اليومية · 50 عملة نوكس').slice(0, 200),
-          createdAt: serverTimestamp(),
-        });
-      }
-
-      return {
-        balanceNxc: nextBalance,
-        xp: nextXp,
-        level: nextLevel,
-      };
-    });
-  } catch {
-    return {
-      xp: (session.profile.xp || 0) + clampedXp,
-      level: Math.max(session.profile.level || 1, calculateLevelFromXp((session.profile.xp || 0) + clampedXp)),
-    };
-  }
-}
 
 export interface RewardClaimOutcome {
   ok: boolean;

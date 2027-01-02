@@ -523,8 +523,15 @@ export const sendNoxGift = onCall(
       tx.update(recipientWalletRef, { balanceNxc: nextBalance, totalEarnedNxc: nextEarned, earningsDiamonds: nextDiamonds, updatedAt: now });
       const senderData = senderProfile.data()!;
       const recipientData = recipientProfile.data()!;
-      tx.update(senderProfileRef, { giftsSentCount: safeWalletAmount(senderData.giftsSentCount || 0) + 1, supporterXp: safeWalletAmount(senderData.supporterXp || 0) + price * 2, updatedAt: now });
-      tx.update(recipientProfileRef, { giftsReceivedCount: safeWalletAmount(recipientData.giftsReceivedCount || 0) + 1, charmXp: safeWalletAmount(recipientData.charmXp || 0) + price * 3, updatedAt: now });
+      const giftsSentCount = safeWalletAmount(senderData.giftsSentCount || 0) + 1;
+      const supporterXp = safeWalletAmount(senderData.supporterXp || 0) + price * 2;
+      const giftsReceivedCount = safeWalletAmount(recipientData.giftsReceivedCount || 0) + 1;
+      const charmXp = safeWalletAmount(recipientData.charmXp || 0) + price * 3;
+      if (![giftsSentCount, supporterXp, giftsReceivedCount, charmXp].every(Number.isSafeInteger)) {
+        throw new HttpsError('failed-precondition', 'تجاوزت نقاط التفاعل الحد الآمن للعملية.');
+      }
+      tx.update(senderProfileRef, { giftsSentCount, supporterXp, updatedAt: now });
+      tx.update(recipientProfileRef, { giftsReceivedCount, charmXp, updatedAt: now });
       tx.create(debitRef, { uid, counterpartyUid: recipientUid, type: 'gift_send', amountNxc: price, direction: 'debit', referenceId: liveSessionId || recipientUid, idempotencyKey: idempotencyKey + ':debit', note: 'إرسال هدية ' + String(giftData.name || giftId).slice(0, 80), createdAt: now });
       tx.create(creditRef, { uid: recipientUid, counterpartyUid: uid, type: 'gift_receive', amountNxc: price, direction: 'credit', referenceId: liveSessionId || uid, idempotencyKey: idempotencyKey + ':credit', note: 'استلام هدية ' + String(giftData.name || giftId).slice(0, 80), createdAt: now });
       if (liveRef) tx.update(liveRef, { totalGiftsNxc: FieldValue.increment(price) });

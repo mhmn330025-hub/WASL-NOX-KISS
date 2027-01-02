@@ -26,6 +26,7 @@ import type { User as FirebaseUser } from 'firebase/auth';
 import {
   auth,
   db,
+  ensureWelcomeWallet,
   submitOrangeCashRecharge,
   reviewOrangeCashRecharge,
   submitCreatorPayout,
@@ -232,6 +233,13 @@ export interface SyncedFirebaseAccount {
 export async function syncFirebaseUserToFirestore(
   fbUser: FirebaseUser,
 ): Promise<SyncedFirebaseAccount> {
+  // Retry the idempotent server grant on every authenticated app bootstrap,
+  // including sessions restored automatically after a previous network failure.
+  try {
+    await ensureWelcomeWallet();
+  } catch (walletError) {
+    console.warn('Secure wallet provisioning is pending; it will retry on the next authenticated bootstrap.', walletError);
+  }
   const uid = fbUser.uid;
   const userPublicRef = doc(db, 'users_public', uid);
   const userPrivateRef = doc(db, 'users_private', uid);

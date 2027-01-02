@@ -3775,8 +3775,9 @@ app.post('/api/v1/nxc-wallet/admin/recharge/review', async (req: Request, res: R
     const result = await reviewNoxRechargeRequest(requestId, decision, admin.uid, note);
     res.status(200).json({ ok: true, review: result });
   } catch (error) {
-    const providerUnavailable = error instanceof TypeError ||
-      (error instanceof Error && /Supabase wallet operation failed \((?:5\d\d)\)/.test(error.message));
+    const providerUnavailable = error instanceof TypeError || error instanceof SyntaxError ||
+      (error instanceof Error && (error.name === 'AbortError' ||
+        /Supabase wallet operation failed \((?:5\d\d)\)/.test(error.message)));
     if (providerUnavailable) {
       res.status(503).json({ error: 'تعذر الوصول إلى خدمة مراجعة الشحن حالياً. لم يتم تأكيد تنفيذ المراجعة؛ تحقق من حالة الطلب قبل إعادة المحاولة.' });
       return;

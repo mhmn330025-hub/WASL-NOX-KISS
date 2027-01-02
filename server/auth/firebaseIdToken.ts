@@ -1,4 +1,4 @@
-import { createPublicKey, verify as verifySignature } from 'node:crypto';
+import { createPublicKey, verify as verifySignature, X509Certificate } from 'node:crypto';
 
 export interface FirebaseIdTokenClaims {
   aud: string;
@@ -90,7 +90,9 @@ export async function verifyFirebaseIdToken(
 
   const signingInput = Buffer.from(`${segments[0]}.${segments[1]}`, 'utf8');
   const signature = decodeBase64Url(segments[2]);
-  const publicKey = createPublicKey(certificate);
+  const publicKey = certificate.includes('-----BEGIN CERTIFICATE-----')
+    ? new X509Certificate(certificate).publicKey
+    : createPublicKey(certificate);
   if (!verifySignature('RSA-SHA256', signingInput, publicKey, signature)) {
     throw new Error('Firebase ID token signature invalid');
   }

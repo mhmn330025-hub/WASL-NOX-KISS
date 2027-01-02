@@ -70,7 +70,7 @@ export async function ensureWelcomeWallet(): Promise<{ granted: boolean; amountN
   const user = auth.currentUser;
   if (!user) throw new Error('يجب تسجيل الدخول أولاً.');
   const token = await user.getIdToken();
-  const response = await fetch('/api/v1/wallet/bootstrap', {
+  const response = await fetch('/api/v1/nxc-wallet/bootstrap', {
     method: 'POST',
     headers: { Authorization: `Bearer ${token}` },
   });

@@ -8,7 +8,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI } from '@google/genai';
 import { getPostgresReadinessStatus } from './server/integrations/postgres';
 import { verifyFirebaseIdToken } from './server/auth/firebaseIdToken';
-import { ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions, sendNoxGift, getNoxGiftCatalog, getNoxRechargePackages, createNoxRechargeRequest, getNoxRechargeRequests, reviewNoxRechargeRequest } from './server/integrations/supabaseWallet';
+import { ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions, sendNoxGift, getNoxGiftCatalog, getNoxRechargePackages, createNoxRechargeRequest, getNoxRechargeRequests, reviewNoxRechargeRequest, getNoxPaymentSettings, setNoxPaymentSettings } from './server/integrations/supabaseWallet';
 
 dotenv.config();
 
@@ -3702,6 +3702,39 @@ app.get('/api/v1/nxc-wallet/recharge/requests', async (req: Request, res: Respon
     res.status(200).json({ ok: true, requests });
   } catch {
     res.status(503).json({ error: 'سجل طلبات الشحن غير متاح حالياً.' });
+  }
+});
+
+app.get('/api/v1/nxc-wallet/payment-settings', async (_req: Request, res: Response) => {
+  try {
+    const settings = await getNoxPaymentSettings();
+    res.status(200).json({ ok: true, settings });
+  } catch {
+    res.status(503).json({ error: 'إعدادات الدفع غير متاحة حالياً.' });
+  }
+});
+
+app.put('/api/v1/nxc-wallet/admin/payment-settings', async (req: Request, res: Response) => {
+  const admin = await verifyFinancialAdminRequest(req);
+  if (!admin.ok || !admin.uid) {
+    res.status(403).json({ error: 'صلاحية الإدارة المالية مطلوبة.' });
+    return;
+  }
+  const { destinationNumber, instructions } = req.body ?? {};
+  if (typeof destinationNumber !== 'string' ||
+      (instructions !== undefined && typeof instructions !== 'string')) {
+    res.status(400).json({ error: 'بيانات إعداد الدفع غير صالحة.' });
+    return;
+  }
+  if (!checkRateLimit(`nxc-payment-settings:${admin.uid}`, 10, 60_000)) {
+    res.status(429).json({ error: 'طلبات تعديل الإعدادات كثيرة. حاول بعد قليل.' });
+    return;
+  }
+  try {
+    const settings = await setNoxPaymentSettings(admin.uid, destinationNumber, instructions);
+    res.status(200).json({ ok: true, settings });
+  } catch {
+    res.status(400).json({ error: 'تعذر حفظ إعدادات Vodafone Cash. راجع الرقم والتعليمات.' });
   }
 });
 

@@ -1,0 +1,50 @@
+# WASL NOX Wallet — cross-application remediation baseline
+
+Date: 2027-01-02
+Branch: `cleanup-demo-content`
+
+## Immediate correction shipped
+
+- Removed synthetic 100 NXC / 100 earned-NXC fallbacks from `src/App.tsx`.
+- The app now keeps the wallet unavailable when the backend has not returned a real balance. A missing field is not converted into spendable-looking funds.
+- `src/components/WalletAndProfileModules.tsx` displays an unavailable marker rather than inventing a 100 NXC balance.
+- A real server-returned balance and explicitly supplied fallback wallet remain usable.
+
+## Wallet-touching product surfaces found
+
+| Surface | Current code path | Current risk / state |
+|---|---|---|
+| Wallet overview, transaction history | `fetchMyWallet`, `fetchMyTransactions` in `src/services/noxData.ts` | Firestore client reads; rules require verified email for wallet and ledger access. |
+| Orange Cash recharge | `submitOrangeCashRechargeRequest`, `approveRechargeRequestAtomic` | Request is client-created; approval credits wallet in a client Firestore transaction. Admin/verification and idempotency need a server-owned transaction boundary. |
+| Gifts / live gifts | `sendGiftAtomic` | Firebase path performs client Firestore debit and recipient credit. Local API path uses process-memory accounts/ledger. |
+| Paid video unlock | `unlockPaidVideoAtomic` | Client Firestore transaction debits buyer and credits creator; separate local-memory route exists for local API sessions. |
+| Avatar frames and VIP | `purchaseAvatarFrameAtomic`, `upgradeVipTierAtomic` | Firebase client transactions debit wallet; local API uses in-memory server account state. |
+| Store checkout | `purchaseStoreProductAtomic` and `/api/v1/store/orders` | Local API path mutates in-memory accounts/ledger; Firestore path needs review as a trusted atomic purchase flow. |
+| Creator payout | `submitCreatorPayoutRequest`, payout APIs | Payout request and diamond conversion/withdrawal need a single audited server-side lifecycle. |
+| Arcade / daily rewards / paid spins | `/api/v1/rewards/*` | Current Express routes maintain reward state and some NXC balances in process memory; not durable across restarts or multiple instances. |
+| Random video search | `/api/v1/random-video/search` | Deliberately fail-closed with HTTP 503; no NXC is charged. |
+
+## Architecture blockers to resolve before enabling money movement
+
+1. Firestore is the active Firebase client wallet source (`wallets/{uid}`, `wallet_transactions`), while the Express server has separate in-memory wallet/account state for local API sessions. These are not one ledger and must not be silently combined.
+2. Firestore wallet reads, updates and ledger creation currently use `isVerifiedUser()`, which requires `email_verified == true`. That conflicts with the approved no-email-verification signup flow. Do not weaken the global rule helper; move money-changing operations behind a narrowly scoped trusted server boundary and define the exact read policy.
+3. Firebase ID token lookup through Identity Toolkit currently returns a UID, but the Express server has no verified Firebase Admin SDK / privileged Firestore transaction adapter. A Firebase Web API key is not a server credential.
+4. Some Firebase client transactions debit and credit balances directly. A preflight idempotency check does not make a later client transaction server-authoritative, and client-supplied catalog prices/recipient fields must not determine ledger amounts.
+5. The Supabase wallet is a separate identity/data model using Supabase profile UUIDs. No verified mapping to Firebase UIDs has been established; do not route Firebase wallet activity to it.
+6. Process-memory balances, transactions, rewards and idempotency sets are not durable or concurrency-safe across server instances.
+
+## Required target design
+
+- One canonical durable ledger and wallet store for the app. Until a reviewed migration is approved, retain Firestore as the current canonical wallet source; do not dual-write to Supabase.
+- One server-only wallet service with narrow operations: read balance, debit, credit, transfer, reserve/refund, recharge approval, payout lifecycle, and append immutable ledger entries.
+- Derive UID only from a cryptographically verified Firebase ID token. Never accept UID, balance, amount, merchant, or reward value as trusted client authority.
+- Use Firestore transactions for balance + immutable ledger + business entitlement/order state in one atomic commit.
+- Every operation has a stable idempotency key, validated parameters, and replay-safe response. Enforce non-negative balances and integer NXC amounts.
+- Server-owned prices and eligibility for gifts, frames, VIP, video unlocks, store purchases, game stakes and rewards.
+- Separate pending recharge/payout requests from actual ledger credits/debits. Manual recharge approval must be authorized, single-use, auditable and atomic.
+- Add emulator tests for each operation: success, insufficient funds, replay, changed-parameter replay, concurrent requests, unauthorized UID, unverified email, missing wallet, and rollback when a related business write fails.
+- Keep all production credentials, live Firestore rules, live balances and deployment settings untouched until explicitly approved.
+
+## Work still not complete
+
+This commit is a safety correction and an inventory, not a completed wallet migration. It does not enable random video, change Firestore rules, provision Firebase Admin credentials, migrate existing wallet records, or make the local API ledger durable. Paid features must remain disabled wherever their only debit path is an untrusted client transaction or process-memory state.

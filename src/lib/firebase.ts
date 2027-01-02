@@ -239,3 +239,14 @@ export async function purchaseNoxStoreProductSecure(data: {
   const result = await purchaseNoxStoreProductCall(data);
   return result.data;
 }
+
+
+const claimNoxDailyCheckinCall = httpsCallable<void, {
+  ok: boolean; category: 'checkin'; claimKey: string; amountNxc: number; xpAwarded: number;
+  streakDay: number; note: string; balanceNxc: number; xp: number; level: number;
+  snapshot: { todayKey: string; streakCount: number; checkedInToday: boolean; questProgress: Record<string, number>; claimedQuestIds: string[]; freeWheelUsedToday: boolean; arcadeWinsToday: number };
+}>(functions, 'claimNoxDailyCheckin');
+export async function claimNoxDailyCheckinSecure() {
+  const result = await claimNoxDailyCheckinCall();
+  return result.data;
+}

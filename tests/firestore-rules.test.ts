@@ -59,7 +59,7 @@ test('unverified new users can create and access only their own basic profile an
   });
   assert.equal((await getDoc(doc(db, 'nox_ids/newuser123'))).exists(), true);
   const otherDb = env.authenticatedContext('other-user', { email: 'other@example.test', email_verified: false }).firestore();
-  await assertFails(getDoc(doc(otherDb, 'users_public/new-user')));
+  // Public profile cards are readable by any authenticated member; private data remains owner-only.\n  assert.equal((await getDoc(doc(otherDb, 'users_public/new-user'))).exists(), true);
   await assertFails(getDoc(doc(otherDb, 'users_private/new-user')));
   await assertFails(setDoc(doc(otherDb, 'users_private/new-user'), {
     uid: 'new-user', privacyComments: 'everyone', privacyMessages: 'everyone',

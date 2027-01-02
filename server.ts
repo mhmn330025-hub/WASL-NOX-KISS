@@ -5292,60 +5292,9 @@ wss.on('connection', (ws) => {
         }
         room.pkBattle = createEmptyKissPkBattle();
       } else if (action === 'send_gift_event') {
-        // Client-supplied gift events are not proof of a settled NXC debit.
-        // Keep broadcasts disabled until the canonical Supabase gift RPC exists.
+        // Client events cannot prove an NXC debit; only a server-confirmed
+        // Supabase gift transaction may publish this event.
         return;
-        const giftName = String(msg.giftName || 'هدية نوكس').slice(0, 60);
-        const amountNxc = Number(msg.amountNxc || 0);
-        const targetName = String(msg.targetName || room.hostName).slice(0, 60);
-        const targetUid = typeof msg.targetUid === 'string' ? msg.targetUid : '';
-        const iconKey = typeof msg.iconKey === 'string' ? msg.iconKey.slice(0, 32) : 'gift';
-        if (targetUid && room.players.has(targetUid)) {
-          room.players.get(targetUid)!.giftsReceived += amountNxc;
-        }
-        if (room.pkBattle?.status === 'active') {
-          if (room.pkBattle.endsAt && Date.now() >= new Date(room.pkBattle.endsAt).getTime()) {
-            resolveKissPkBattle(room, 'timeout');
-          } else if (targetUid && targetUid === room.pkBattle.redUid) {
-            room.pkBattle.redScore += amountNxc;
-          } else if (targetUid && targetUid === room.pkBattle.blueUid) {
-            room.pkBattle.blueScore += amountNxc;
-          }
-        }
-        const senderLabel = player.hiddenIdentity ? `لاعب #${player.seat}` : player.displayName;
-        const createdAt = new Date().toISOString();
-        const giftEvt = {
-          id: crypto.randomUUID(),
-          senderName: senderLabel,
-          giftName,
-          amountNxc,
-          targetName,
-          iconKey,
-          createdAt,
-        };
-        room.lastGiftBroadcast = giftEvt;
-        const giftText = `🎁 أرسل ${senderLabel} "${giftName}" (${amountNxc} NXC) إلى ${targetName}`;
-        room.eventsLog.push({
-          id: crypto.randomUUID(),
-          text: giftText,
-          createdAt,
-        });
-        room.roomChat.push({
-          id: crypto.randomUUID(),
-          uid: player.uid,
-          senderName: senderLabel,
-          senderLevel: player.level,
-          senderAvatar: player.hiddenIdentity ? undefined : player.avatarUrl,
-          senderGender: player.gender,
-          msgType: 'gift',
-          text: giftText,
-          createdAt,
-        });
-        for (const client of wsClients) {
-          if (client.kissRoomId === room.id && client.ws.readyState === WebSocket.OPEN) {
-            client.ws.send(JSON.stringify({ event: 'kiss:gift_burst', roomId: room.id, giftEvent: giftEvt }));
-          }
-        }
       } else if (action === 'start_round' && isHost) {
         room.status = 'playing';
         room.roundNumber += 1;
@@ -5611,82 +5560,8 @@ wss.on('connection', (ws) => {
     }
 
     if (type === 'live:gift_burst' && meta.liveSessionId && meta.uid) {
-      // Client-supplied gift bursts cannot mutate financial totals or leaderboards.
-      // A future server-confirmed Supabase gift transaction will publish these events.
-      return;
-      const room = liveRoomsMap.get(meta.liveSessionId);
-      const giftName = String(msg.giftName || 'هدية البرق').slice(0, 60);
-      const iconKey = String(msg.iconKey || 'gift').slice(0, 40);
-      const amountNxc = Math.max(1, Number(msg.amountNxc || 0));
-      const quantity = Math.max(1, Math.min(999, Number(msg.quantity || 1)));
-      const comboCount = Math.max(1, Math.min(999, Number(msg.comboCount || 1)));
-      const targetUid = String(msg.targetUid || (room?.hostUid ?? '')).slice(0, 128);
-      const targetName = String(msg.targetName || (room?.hostName ?? 'المضيف')).slice(0, 80);
-      const pkSide = msg.pkSide === 'opponent' ? 'opponent' : 'host';
-      const tier = amountNxc >= 1000 ? 'legendary' : amountNxc >= 150 ? 'vip' : 'standard';
-
-      if (room) {
-        room.totalGiftsNxc += amountNxc;
-        const prev = room.supporterTotals.get(meta.uid);
-        room.supporterTotals.set(meta.uid, {
-          uid: meta.uid,
-          displayName: meta.displayName,
-          avatarUrl: meta.avatarUrl,
-          level: meta.level || 1,
-          totalNxc: (prev?.totalNxc || 0) + amountNxc,
-        });
-        if (room.pkState.status === 'active') {
-          if (room.pkState.endsAt && Date.now() >= new Date(room.pkState.endsAt).getTime()) {
-            resolveLivePkBattle(room, 'timeout');
-          } else {
-            const isOpponentSide =
-              pkSide === 'opponent' ||
-              Boolean(room.pkState.opponentUid && targetUid === room.pkState.opponentUid);
-            if (isOpponentSide) {
-              room.pkState.opponentScore += amountNxc;
-            } else {
-              room.pkState.hostScore += amountNxc;
-            }
-          }
-        }
-        const giftComment: ServerLiveComment = {
-          id: `lg_${crypto.randomUUID().slice(0, 10)}`,
-          authorUid: meta.uid,
-          authorName: meta.displayName,
-          authorAvatar: meta.avatarUrl,
-          authorLevel: meta.level || 1,
-          content: `أرسل ${giftName} ×${quantity} إلى ${targetName} (${amountNxc} NXC)`,
-          kind: 'gift',
-          giftName,
-          giftIconKey: iconKey,
-          giftAmountNxc: amountNxc,
-          comboCount,
-          createdAt: new Date().toISOString(),
-        };
-        room.comments.push(giftComment);
-        if (room.comments.length > 100) room.comments.shift();
-      }
-
-      broadcastToLive(meta.liveSessionId, {
-        event: 'live:gift_burst',
-        sessionId: meta.liveSessionId,
-        giftId: String(msg.giftId || ''),
-        senderUid: meta.uid,
-        senderName: meta.displayName,
-        senderAvatar: meta.avatarUrl,
-        senderLevel: meta.level || 1,
-        targetUid,
-        targetName,
-        giftName,
-        iconKey,
-        amountNxc,
-        quantity,
-        comboCount,
-        tier,
-        totalGiftsNxc: room ? room.totalGiftsNxc : amountNxc,
-        topSupporters: room ? getLiveTopSupporters(room) : [],
-        pkState: room ? room.pkState : undefined,
-      });
+      // Client-supplied gift bursts are disabled until the server confirms
+      // the corresponding atomic Supabase ledger transaction.
       return;
     }
 

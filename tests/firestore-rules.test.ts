@@ -124,6 +124,11 @@ test('authenticated clients cannot create reward claims, store orders, or payout
     amountNxc: 100, amountEgp: 50, method: 'orange_cash',
     destination: '01000000000', status: 'pending', createdAt: serverTimestamp(),
   }));
+  await assertFails(setDoc(doc(db, 'recharge_requests/client-recharge'), {
+    uid: 'new-user', username: 'newuser', amountNxc: 100, amountEgp: 50,
+    transferReference: 'REF123', senderPhone: '01000000000',
+    status: 'pending', createdAt: serverTimestamp(),
+  }));
 });
 
 test('clients cannot approve or reject recharge and payout requests directly', async () => {

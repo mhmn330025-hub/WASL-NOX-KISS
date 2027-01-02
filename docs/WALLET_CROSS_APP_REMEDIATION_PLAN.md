@@ -48,3 +48,43 @@ Branch: `cleanup-demo-content`
 ## Work still not complete
 
 This commit is a safety correction and an inventory, not a completed wallet migration. It does not enable random video, change Firestore rules, provision Firebase Admin credentials, migrate existing wallet records, or make the local API ledger durable. Paid features must remain disabled wherever their only debit path is an untrusted client transaction or process-memory state.
+
+
+## Follow-up source audit (2027-01-02)
+
+This audit was performed against branch `cleanup-demo-content`. It is a source-code review only; no live Firebase data, Firestore rules, production deployment, or user balances were changed.
+
+### Confirmed findings
+
+1. **Firebase client-side money movement remains present.** The following functions in `src/services/noxData.ts` use client Firestore transactions to mutate wallet balances and/or create financial records:
+   - `purchaseAvatarFrameAtomic`: debits `wallets/{uid}`, updates profile progression, and creates a wallet transaction.
+   - `upgradeVipTierAtomic`: debits the wallet, updates VIP/profile fields, and creates a wallet transaction.
+   - `sendGiftAtomic`: debits sender and credits recipient in a client transaction. Its preceding `/wallet/idempotency-check` call is not a durable reservation or an atomic financial idempotency guarantee.
+   - `unlockPaidVideoAtomic`: debits buyer and may credit creator in a client transaction. Its server idempotency preflight is likewise not an atomic ledger guarantee.
+   - `submitCreatorPayoutRequest`: reduces earnings diamonds and creates payout/transaction records in a client transaction.
+   - `approveRechargeRequestAtomic`: credits the wallet from a client transaction after checking a pending request.
+   - `reviewPayoutRequestAtomic`: performs payout review/refund logic from a client transaction and requires a complete separate audit before replacement.
+
+2. **Local API financial state is process memory.** `server.ts` stores accounts and idempotency keys in Maps/Sets. Wallet routes for video unlock, frame purchase, VIP, gifts, payouts, and related game/store flows mutate this process-local state. This is not durable across restarts and is not shared safely across multiple server instances.
+
+3. **Idempotency check is not safe as a financial ledger primitive.** `/api/v1/wallet/idempotency-check` stores keys in an in-memory Set and clears the Set after a size threshold. It cannot guarantee durable exactly-once financial processing.
+
+4. **Auth/rules mismatch remains.** Firestore rules use `isVerifiedUser()` for wallet and related collections. The current helper requires verified email, while the approved registration design does not require email verification. Do not weaken this helper globally; wallet/auth rules need a narrowly scoped, server-owned design.
+
+5. **No verified Firebase Admin SDK dependency is declared in the inspected `package.json`.** Do not treat Firebase client SDK transactions or Identity Toolkit user lookup as privileged server-side authorization. A server wallet adapter must verify Firebase ID tokens with trusted Admin credentials and derive the UID from the verified token.
+
+### Required target design before enabling money movement
+
+- One server-owned wallet service and one durable backing store, with a proven Firebase UID identity boundary.
+- Verified Firebase ID token on every financial command; ignore any client-supplied actor UID, role, balance, price, or recipient identity claims unless independently loaded and authorized server-side.
+- Integer NXC amounts with strict positive/range validation; server-owned catalogue prices and payout conversion rules.
+- Atomic transaction covering wallet balance changes, immutable ledger entries, business record state, and idempotency record.
+- Durable unique idempotency key scoped to actor + operation; replay returns the original result and cannot double-charge or double-credit.
+- No negative balances; reject missing/corrupt wallet documents rather than silently defaulting financial fields to zero.
+- Explicit lifecycle/state transitions for recharge approval, payout review/rejection/refund, gifts, unlocks, store orders, VIP and frames.
+- Audit metadata for administrative actions and reconciliation checks between wallet balances and ledger totals.
+- Emulator/integration tests for concurrent spending, duplicate requests, retries, insufficient balance, missing wallets, unauthorized users, admin-only actions, and rollback behavior.
+
+### Safety status
+
+Until the above adapter and tests exist, do not claim the wallet is fully secured or unified. Do not deploy rule changes, write live balances, migrate Supabase wallet records, or enable any new financial path. Existing Firebase client-side transaction paths and local in-memory wallet paths are explicitly tracked as remediation work, not certified production-safe behavior.

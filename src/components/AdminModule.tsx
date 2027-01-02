@@ -343,16 +343,20 @@ export function AdminModule({
       setBanner('رقم فودافون كاش غير صالح. أدخل رقمًا صحيحًا أو اتركه فارغًا لإيقاف الشحن مؤقتًا.');
       return;
     }
-    await adminSaveSystemSettings(session.uid, session.email || 'admin@nox', {
-      orangeCashNumber: paymentNumber,
-      orangeCashInstructions: orangeInstructions.trim(),
-      liveEnabled,
-      gamesMaxRooms: Number(maxRooms),
-      gamesMaxPlayersPerRoom: Number(maxPlayers),
-    });
-    setBanner(paymentNumber ? 'تم تحديث رقم فودافون كاش وإعدادات المنصة.' : 'تم حفظ الإعدادات وإيقاف استقبال طلبات الشحن حتى إضافة رقم فودافون كاش.');
-    onRefreshCatalogs();
-    loadAdminData();
+    try {
+      await adminSaveSystemSettings(session.uid, session.email || 'admin@nox', {
+        orangeCashNumber: paymentNumber,
+        orangeCashInstructions: orangeInstructions.trim(),
+        liveEnabled,
+        gamesMaxRooms: Number(maxRooms),
+        gamesMaxPlayersPerRoom: Number(maxPlayers),
+      });
+      setBanner(paymentNumber ? 'تم تحديث رقم فودافون كاش في Supabase وإعدادات المنصة.' : 'تم حفظ الإعدادات وإيقاف استقبال طلبات الشحن من Supabase.');
+      onRefreshCatalogs();
+      await loadAdminData();
+    } catch (err) {
+      setBanner(err instanceof Error ? err.message : 'تعذر حفظ إعدادات Vodafone Cash.');
+    }
   };
 
   const pendingRecharges = recharges.filter((r) => r.status === 'pending').length;

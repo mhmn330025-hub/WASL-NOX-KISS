@@ -374,7 +374,6 @@ interface KissPlayer {
   micOn: boolean;
   hiddenIdentity: boolean;
   revealedToPair: boolean;
-  ageVerified18: boolean;
   avatarUrl?: string;
 }
 
@@ -4611,7 +4610,6 @@ wss.on('connection', (ws) => {
       const gender: 'male' | 'female' =
         registeredAcc?.gender ?? (msg.gender === 'female' ? 'female' : 'male');
       const hiddenIdentity = Boolean(msg.hiddenIdentity);
-      const ageVerified18 = false; // Standard rooms do not collect or assert 18+ status.
       const avatarUrl =
         (typeof msg.avatarUrl === 'string' && msg.avatarUrl.trim() ? msg.avatarUrl.slice(0, 250000) : undefined) ||
         meta.avatarUrl ||
@@ -4627,7 +4625,6 @@ wss.on('connection', (ws) => {
         existingPlayer.state = room.status === 'playing' ? 'Playing' : 'Active';
         existingPlayer.gender = gender;
         existingPlayer.hiddenIdentity = hiddenIdentity;
-        existingPlayer.ageVerified18 = ageVerified18 || existingPlayer.ageVerified18;
         existingPlayer.displayName = meta.displayName || existingPlayer.displayName;
         if (requestedFrame) existingPlayer.frameStyle = requestedFrame;
         if (avatarUrl) existingPlayer.avatarUrl = avatarUrl;
@@ -4652,7 +4649,6 @@ wss.on('connection', (ws) => {
           micOn: false,
           hiddenIdentity,
           revealedToPair: false,
-          ageVerified18,
           avatarUrl,
         });
         if (room.hostUid === 'system-host' || !room.players.has(room.hostUid)) {

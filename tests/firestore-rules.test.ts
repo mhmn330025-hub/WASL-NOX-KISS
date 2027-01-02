@@ -309,3 +309,35 @@ test('wallet balances and ledger entries are server-write-only, even for verifie
     direction: 'debit', idempotencyKey: 'fake-payout', createdAt: serverTimestamp(),
   }));
 });
+
+
+test('clients cannot forge wallet operations, paid video unlocks, or marketplace orders', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const adminDb = context.firestore();
+    await setDoc(doc(adminDb, 'videos/paid-video'), {
+      authorUid: 'creator-user', title: 'Paid video', isPaid: true, priceNxc: 10,
+      visibility: 'public', createdAt: new Date(), unlocksCount: 0,
+      likesCount: 0, commentsCount: 0, viewsCount: 0,
+    });
+    await setDoc(doc(adminDb, 'wallets/buyer-user'), {
+      uid: 'buyer-user', balanceNxc: 100, totalEarnedNxc: 100,
+      totalSpentNxc: 0, earningsDiamonds: 0, withdrawnNxc: 0,
+      updatedAt: new Date(),
+    });
+  });
+  const db = env.authenticatedContext('buyer-user', {
+    email: 'buyer@example.test', email_verified: true,
+  }).firestore();
+
+  await assertFails(setDoc(doc(db, 'wallet_operations/forged-gift'), {
+    uid: 'buyer-user', type: 'gift', amountNxc: 1, createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(db, 'video_unlocks/paid-video_buyer-user'), {
+    userId: 'buyer-user', videoId: 'paid-video', authorUid: 'creator-user',
+    amountNxc: 10, createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(db, 'store_orders/forged-order'), {
+    buyerUid: 'buyer-user', merchantUid: 'merchant-user', productId: 'product-1',
+    quantity: 1, totalNxc: 1, status: 'pending', createdAt: serverTimestamp(),
+  }));
+});

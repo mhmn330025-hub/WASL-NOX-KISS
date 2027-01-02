@@ -33,7 +33,7 @@ export function RandomVideoModule({ session, walletBalanceNxc = 0, onRefreshWall
     } finally { setBusy(false); }
   };
 
-  return <div className="min-h-[100dvh] bg-[#080812] text-white p-4 sm:p-6" dir="rtl">
+  return <div data-session-uid={session.uid} className="min-h-[100dvh] bg-[#080812] text-white p-4 sm:p-6" dir="rtl">
     <div className="mx-auto max-w-5xl space-y-5">
       <header className="flex items-center justify-between gap-3">
         <button onClick={onExit} className="inline-flex items-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-sm text-white/75 hover:bg-white/5"><ArrowLeft size={17}/> رجوع</button>

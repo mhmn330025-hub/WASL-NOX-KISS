@@ -205,3 +205,31 @@ test('verified clients cannot self-issue the one-time welcome bonus ledger entry
     createdAt: serverTimestamp(),
   }));
 });
+
+test('unverified authenticated users can read their own provisioned wallet and ledger', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const adminDb = context.firestore();
+    await setDoc(doc(adminDb, 'wallets/new-user'), {
+      uid: 'new-user', balanceNxc: 100, totalEarnedNxc: 100,
+      totalSpentNxc: 0, earningsDiamonds: 0, withdrawnNxc: 0,
+      updatedAt: new Date(),
+    });
+    await setDoc(doc(adminDb, 'wallet_transactions/welcome_bonus_new-user'), {
+      uid: 'new-user', type: 'welcome_bonus', amountNxc: 100,
+      direction: 'credit', idempotencyKey: 'welcome_bonus:new-user',
+      createdAt: new Date(),
+    });
+  });
+
+  const ownerDb = env.authenticatedContext('new-user', {
+    email: 'new@example.test', email_verified: false,
+  }).firestore();
+  assert.equal((await getDoc(doc(ownerDb, 'wallets/new-user'))).data()?.balanceNxc, 100);
+  assert.equal((await getDoc(doc(ownerDb, 'wallet_transactions/welcome_bonus_new-user'))).data()?.amountNxc, 100);
+
+  const otherDb = env.authenticatedContext('other-user', {
+    email: 'other@example.test', email_verified: false,
+  }).firestore();
+  await assertFails(getDoc(doc(otherDb, 'wallets/new-user')));
+  await assertFails(getDoc(doc(otherDb, 'wallet_transactions/welcome_bonus_new-user')));
+});

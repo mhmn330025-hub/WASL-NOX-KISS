@@ -916,7 +916,49 @@ export const updateNoxStoreOrderStatus = onCall(
       }
       if (current === target) return { status: current, duplicate: true };
       if (['delivered', 'cancelled'].includes(current)) throw new HttpsError('failed-precondition', 'الطلب مغلق بالفعل.');
+      let refund: { buyerRef: FirebaseFirestore.DocumentReference; merchantRef: FirebaseFirestore.DocumentReference; buyerBalance: number; buyerSpent: number; merchantBalance: number; merchantEarned: number; amount: number } | null = null;
+      if (target === 'cancelled' && order.paymentMethod === 'nxc') {
+        const amount = safeWalletAmount(order.totalNxc);
+        if (amount <= 0) throw new HttpsError('failed-precondition', 'قيمة الطلب المدفوعة غير صالحة؛ لا يمكن إتمام الإلغاء.');
+        const buyerWalletRef = firestore.collection('wallets').doc(order.buyerUid);
+        const merchantWalletRef = firestore.collection('wallets').doc(order.merchantUid);
+        const [buyerWallet, merchantWallet] = await Promise.all([tx.get(buyerWalletRef), tx.get(merchantWalletRef)]);
+        if (!buyerWallet.exists || !merchantWallet.exists) throw new HttpsError('failed-precondition', 'تعذر العثور على محفظة طرف من أطراف الطلب؛ لم يتم الإلغاء.');
+        const buyerData = buyerWallet.data()!;
+        const merchantData = merchantWallet.data()!;
+        const buyerBalance = safeWalletAmount(buyerData.balanceNxc);
+        const buyerSpent = safeWalletAmount(buyerData.totalSpentNxc);
+        const merchantBalance = safeWalletAmount(merchantData.balanceNxc);
+        const merchantEarned = safeWalletAmount(merchantData.totalEarnedNxc);
+        if (buyerSpent < amount || merchantBalance < amount || merchantEarned < amount ||
+            !Number.isSafeInteger(buyerBalance + amount)) {
+          throw new HttpsError('failed-precondition', 'لا يمكن عكس دفعة الطلب دون إنشاء رصيد سالب؛ يلزم تسوية مالية يدوية.');
+        }
+        refund = { buyerRef: buyerWalletRef, merchantRef: merchantWalletRef, buyerBalance, buyerSpent, merchantBalance, merchantEarned, amount };
+      }
       const now = FieldValue.serverTimestamp();
+      if (refund) {
+        tx.update(refund.buyerRef, {
+          balanceNxc: refund.buyerBalance + refund.amount,
+          totalSpentNxc: refund.buyerSpent - refund.amount,
+          updatedAt: now,
+        });
+        tx.update(refund.merchantRef, {
+          balanceNxc: refund.merchantBalance - refund.amount,
+          totalEarnedNxc: refund.merchantEarned - refund.amount,
+          updatedAt: now,
+        });
+        tx.create(firestore.collection('wallet_transactions').doc('store_refund_' + orderId + '_buyer'), {
+          uid: order.buyerUid, counterpartyUid: order.merchantUid, type: 'store_purchase',
+          amountNxc: refund.amount, direction: 'credit', referenceId: orderId,
+          idempotencyKey: 'store_refund:' + orderId + ':buyer', note: 'استرداد قيمة طلب متجر ملغي', createdAt: now,
+        });
+        tx.create(firestore.collection('wallet_transactions').doc('store_refund_' + orderId + '_merchant'), {
+          uid: order.merchantUid, counterpartyUid: order.buyerUid, type: 'store_sale',
+          amountNxc: refund.amount, direction: 'debit', referenceId: orderId,
+          idempotencyKey: 'store_refund:' + orderId + ':merchant', note: 'عكس إيراد طلب متجر ملغي', createdAt: now,
+        });
+      }
       tx.update(orderRef, {
         status: target,
         ...(trackingNote ? { trackingNote } : {}),

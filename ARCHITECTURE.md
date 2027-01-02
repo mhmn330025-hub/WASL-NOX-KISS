@@ -38,6 +38,7 @@ Firestore-wallet, and local in-memory persistence assumptions.
 ### Wallet cutover status (repository code only)
 
 - The Firebase client now calls `/api/v1/nxc-wallet/*` for welcome-wallet bootstrap, wallet balance, and transaction history. The API derives identity from a verified Firebase ID token and uses the server-only Supabase adapter.
+- Legacy `/api/v1/auth/*` process-memory account routes are blocked; Firebase Authentication is the only supported account identity path, preventing synthetic in-memory accounts and welcome balances.
 - Legacy `/api/v1/wallet/*` process-memory endpoints are blocked at the Express layer to prevent route collisions and split-brain wallet reads/writes.
 - The Firebase profile fallback endpoint no longer reads or returns the legacy Firestore `wallets` collection; wallet data is never sourced from Firestore or process memory.
 - Added the forward-only migration `003_nox_core_wallet_history.sql` for bounded ledger reads. It depends on migration 002.

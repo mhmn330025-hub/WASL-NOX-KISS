@@ -3735,13 +3735,13 @@ export async function equipAvatarFrame(_session: NoxSessionUser, _frameId: strin
 export async function purchaseAvatarFrameAtomic(
   _session: NoxSessionUser,
   _frameId: string,
-): Promise<{ ownedFrames: string[]; activeFrame: string }> {
+): Promise<{ ownedFrames: KissFrameStyle[]; activeFrame: KissFrameStyle }> {
   throw new Error('شراء الإطارات متوقف مؤقتاً لحين اكتمال المعالجة الخادمية الآمنة.');
 }
 
 export async function upgradeVipTierAtomic(
   _session: NoxSessionUser,
   _tier: number,
-): Promise<{ vipTier: number; ownedFrames: string[]; activeFrame: string }> {
+): Promise<{ vipTier: number; ownedFrames: KissFrameStyle[]; activeFrame: KissFrameStyle }> {
   throw new Error('ترقية VIP متوقفة مؤقتاً لحين اكتمال المعالجة الخادمية الآمنة.');
 }

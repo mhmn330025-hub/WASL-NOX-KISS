@@ -1071,6 +1071,14 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Creator diamond ledger: server-written, immutable reserve/refund history.
+    match /diamond_transactions/{txId} {
+      allow get: if isValidId(txId) && isSignedIn()
+        && (existing().uid == request.auth.uid || isAdmin());
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      allow create, update, delete: if false;
+    }
+
     // NOX Marketplace Merchants (Admin-Only Onboarding & Control)
     match /store_merchants/{merchantUid} {
       allow get: if isValidId(merchantUid) && isVerifiedUser();

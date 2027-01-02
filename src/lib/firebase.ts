@@ -206,14 +206,32 @@ export async function testFirestoreConnection(): Promise<boolean> {
 }
 
 
-const sendNoxGiftCall = httpsCallable<{ recipientUid: string; giftId: string; contextLabel: string; liveSessionId?: string; idempotencyKey: string }, { status: string; duplicate: boolean; amountNxc?: number }>(functions, 'sendNoxGift');
 const purchaseNoxFrameCall = httpsCallable<{ frameId: string }, { status: string; duplicate: boolean; ownedFrames: string[]; activeFrame: string }>(functions, 'purchaseNoxFrame');
 const equipNoxFrameCall = httpsCallable<{ frameId: string }, { activeFrame: string }>(functions, 'equipNoxFrame');
 const upgradeNoxVipCall = httpsCallable<{ tier: number }, { status: string; vipTier: number; ownedFrames: string[]; activeFrame: string }>(functions, 'upgradeNoxVip');
 
 export async function sendGiftSecure(data: { recipientUid: string; giftId: string; contextLabel: string; liveSessionId?: string; idempotencyKey: string }) {
-  const result = await sendNoxGiftCall(data);
-  return result.data;
+  const user = auth.currentUser;
+  if (!user) throw new Error('يجب تسجيل الدخول أولاً.');
+  const token = await user.getIdToken();
+  const response = await fetch('/api/v1/nxc-wallet/gifts/send', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify(data),
+  });
+  if (!response.ok) throw new Error('لم يتم تنفيذ إرسال الهدية. لم يتم خصم أي رصيد إلا إذا أكدت قاعدة المحفظة العملية.');
+  const payload = await response.json() as { gift?: {
+    ok: true; duplicate: boolean; transactionId: string; giftId: string;
+    amountNxc: number; balanceNxc: number;
+  } };
+  if (!payload.gift || payload.gift.ok !== true ||
+      !Number.isSafeInteger(payload.gift.amountNxc) || !Number.isSafeInteger(payload.gift.balanceNxc)) {
+    throw new Error('استجابة عملية الهدية غير صالحة.');
+  }
+  return payload.gift;
 }
 export async function purchaseAvatarFrameSecure(frameId: string) {
   const result = await purchaseNoxFrameCall({ frameId });

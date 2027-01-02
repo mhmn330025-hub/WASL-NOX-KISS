@@ -62,6 +62,19 @@ describe('Firebase ID token verification', () => {
     }
   });
 
+  it('rejects future or internally inconsistent time claims', async () => {
+    for (const overrides of [
+      { iat: Math.floor(NOW / 1000) + 120 },
+      { auth_time: Math.floor(NOW / 1000) + 120 },
+      { auth_time: Math.floor(NOW / 1000) + 20, iat: Math.floor(NOW / 1000) - 10 },
+      { exp: Math.floor(NOW / 1000) + 7200 },
+      { exp: Math.floor(NOW / 1000) - 20, iat: Math.floor(NOW / 1000) - 10 },
+    ]) {
+      resetFirebaseCertificateCacheForTests();
+      await assert.rejects(() => verifyFirebaseIdToken(makeToken(overrides), PROJECT_ID, { fetcher: certFetcher(), nowMs: NOW }));
+    }
+  });
+
   it('rejects unknown signing keys', async () => {
     resetFirebaseCertificateCacheForTests();
     const unknownKid = makeToken({}, 'other-key');

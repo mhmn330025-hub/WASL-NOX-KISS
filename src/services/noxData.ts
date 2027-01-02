@@ -1,4 +1,3 @@
-import { NXC_RECHARGE_PACKAGES } from '../lib/nxcPackages';
 import {
   collection,
   doc,
@@ -2255,17 +2254,26 @@ export async function fetchGiftCatalog(_includeInactive = false): Promise<NoxGif
 }
 
 export async function fetchNxcPackages(_includeInactive = false): Promise<NoxPackage[]> {
-  // Canonical catalogue only. Do not read legacy Firestore package values or
-  // trust client-editable package prices/bonuses.
-  return NXC_RECHARGE_PACKAGES.map((pkg) => ({
-    id: pkg.id,
-    title: pkg.title,
-    amountNxc: pkg.baseNxc,
-    bonusNxc: pkg.bonusNxc,
-    priceUsd: pkg.priceUsd,
-    active: true,
-    updatedAt: '',
-  }));
+  const user = auth.currentUser;
+  if (!user) throw new Error('يجب تسجيل الدخول لعرض باقات NXC.');
+  const token = await user.getIdToken();
+  const response = await fetch('/api/v1/nxc-wallet/recharge/packages', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new Error('باقات NXC غير متاحة من خادم المحفظة.');
+  const payload = await response.json() as { packages?: Array<{
+    id:string;title:string;priceUsd:number;baseNxc:number;bonusPercent:number;bonusNxc:number;totalNxc:number;
+  }> };
+  if (!Array.isArray(payload.packages)) throw new Error('كتالوج الباقات المستلم غير صالح.');
+  return payload.packages.map((pkg) => {
+    if (!Number.isSafeInteger(pkg.baseNxc) || !Number.isSafeInteger(pkg.bonusNxc) ||
+        !Number.isSafeInteger(pkg.totalNxc) || pkg.totalNxc !== pkg.baseNxc + pkg.bonusNxc ||
+        !Number.isFinite(pkg.priceUsd)) throw new Error('بيانات باقة NXC غير صالحة.');
+    return {
+      id:pkg.id,title:pkg.title,amountNxc:pkg.baseNxc,bonusNxc:pkg.bonusNxc,
+      priceUsd:pkg.priceUsd,active:true,updatedAt:'',
+    };
+  });
 }
 
 export async function fetchSystemSettings(): Promise<NoxSystemSettings> {
@@ -2317,51 +2325,77 @@ export async function sendGiftAtomic(params: {
 }
 
 export async function submitOrangeCashRechargeRequest(params: {
-  user: NoxUserPublic;
-  amountNxc: number;
-  amountEgp: number;
+  packageId: string;
+  currencyCode: string;
+  localAmount: number;
   senderPhone: string;
   transferReference: string;
 }): Promise<void> {
-  await submitOrangeCashRecharge({
-    amountNxc: Math.round(params.amountNxc),
-    amountEgp: Math.round(params.amountEgp),
-    senderPhone: params.senderPhone.trim(),
-    transferReference: params.transferReference.trim(),
+  const user = auth.currentUser;
+  if (!user) throw new Error('يجب تسجيل الدخول بحساب Firebase لإرسال طلب الشحن.');
+  if (!Number.isFinite(params.localAmount) || params.localAmount <= 0) throw new Error('قيمة التحويل غير صالحة.');
+  const pending = beginPendingIdempotentAction('nxc_recharge', [
+    params.packageId,params.currencyCode,params.localAmount,params.senderPhone.trim(),params.transferReference.trim()
+  ].join(':'));
+  const token = await user.getIdToken();
+  const response = await fetch('/api/v1/nxc-wallet/recharge/requests', {
+    method:'POST',
+    headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
+    body:JSON.stringify({
+      packageId:params.packageId,currencyCode:params.currencyCode,localAmount:params.localAmount,
+      senderPhone:params.senderPhone.trim(),transferReference:params.transferReference.trim(),
+      idempotencyKey:pending.idempotencyKey,
+    }),
   });
+  if (!response.ok) {
+    const payload = await response.json().catch(()=>({})) as {error?:string};
+    throw new Error(payload.error || 'تعذر تسجيل طلب الشحن.');
+  }
+  pending.complete();
 }
 
 export async function fetchRechargeRequests(uid: string, isAdmin: boolean): Promise<NoxRechargeRequest[]> {
-  try {
-    const q = isAdmin
-      ? query(collection(db, 'recharge_requests'), orderBy('createdAt', 'desc'), limit(50))
-      : query(
-          collection(db, 'recharge_requests'),
-          where('uid', '==', uid),
-          orderBy('createdAt', 'desc'),
-          limit(30),
-        );
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        ...(data as Omit<NoxRechargeRequest, 'id' | 'createdAt' | 'reviewedAt'>),
-        createdAt: toIso(data.createdAt),
-        reviewedAt: data.reviewedAt ? toIso(data.reviewedAt) : undefined,
-      };
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, 'recharge_requests');
+  const user = auth.currentUser;
+  if (!user || user.uid !== uid) throw new Error('جلسة المستخدم غير صالحة لقراءة طلبات الشحن.');
+  const token = await user.getIdToken();
+  const endpoint = isAdmin
+    ? '/api/v1/nxc-wallet/admin/recharge/requests'
+    : '/api/v1/nxc-wallet/recharge/requests';
+  const response = await fetch(endpoint,{headers:{Authorization:`Bearer ${token}`}});
+  if (!response.ok) throw new Error('تعذر قراءة طلبات الشحن من خادم المحفظة.');
+  const payload = await response.json() as {requests?:Array<Record<string,unknown>>};
+  if (!Array.isArray(payload.requests)) throw new Error('قائمة طلبات الشحن غير صالحة.');
+  return payload.requests.map((r)=>({
+    id:String(r.id),uid:String(r.uid),username:String(r.uid),
+    amountNxc:Number(r.amountNxc),amountEgp:Number(r.localAmount),
+    transferReference:String(r.transferReference),senderPhone:String(r.senderPhone),
+    status:r.status as NoxRechargeRequest['status'],
+    reviewedBy:typeof r.reviewedBy==='string'?r.reviewedBy:undefined,
+    reviewNote:typeof r.reviewNote==='string'?r.reviewNote:undefined,
+    createdAt:String(r.createdAt),reviewedAt:typeof r.reviewedAt==='string'?r.reviewedAt:undefined,
+  }));
+}
+
+async function reviewRechargeRequestOnServer(
+  requestId:string,decision:'approve'|'reject',reviewNote?:string
+):Promise<void> {
+  const user=auth.currentUser;
+  if(!user) throw new Error('جلسة الإدارة غير صالحة.');
+  const token=await user.getIdToken();
+  const response=await fetch('/api/v1/nxc-wallet/admin/recharge/review',{
+    method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},
+    body:JSON.stringify({requestId,decision,note:reviewNote}),
+  });
+  if(!response.ok) {
+    const payload=await response.json().catch(()=>({})) as {error?:string};
+    throw new Error(payload.error||'تعذرت مراجعة طلب الشحن.');
   }
 }
 
 export async function approveRechargeRequestAtomic(
-  reqItem: NoxRechargeRequest,
-  _adminUid: string,
-  _adminEmail: string,
-): Promise<void> {
-  await reviewOrangeCashRecharge({ requestId: reqItem.id, decision: 'approve' });
+  reqItem:NoxRechargeRequest,_adminUid:string,_adminEmail:string
+):Promise<void> {
+  await reviewRechargeRequestOnServer(reqItem.id,'approve');
 }
 
 export async function submitCreatorPayoutRequest(params: {
@@ -3117,12 +3151,9 @@ export async function fetchAuditLogsForAdmin(): Promise<NoxAuditLog[]> {
 // Administrative catalog/profile writes are protected by the server-managed admin claim
 // and the matching Firestore rules; no client-supplied email is treated as authority.
 export async function rejectRechargeRequest(
-  request: NoxRechargeRequest,
-  _adminUid: string,
-  _adminEmail: string,
-  reviewNote: string,
-): Promise<void> {
-  await reviewOrangeCashRecharge({ requestId: request.id, decision: 'reject', reviewNote });
+  request:NoxRechargeRequest,_adminUid:string,_adminEmail:string,reviewNote:string
+):Promise<void> {
+  await reviewRechargeRequestOnServer(request.id,'reject',reviewNote);
 }
 
 export async function adminToggleUserStatus(

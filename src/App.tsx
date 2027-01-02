@@ -26,6 +26,7 @@ import {
   Globe,
   ShoppingBag,
   Download,
+  Video,
 } from 'lucide-react';
 import {
   auth,
@@ -77,6 +78,7 @@ import { FeedModules } from './components/FeedModules';
 import { VideosModule } from './components/VideosModule';
 import { ChatModule } from './components/ChatModule';
 import { KissModule } from './components/KissModule';
+import { RandomVideoModule } from './components/RandomVideoModule';
 import { StoreModule } from './components/StoreModule';
 import { WalletModule, ProfileModule } from './components/WalletAndProfileModules';
 import { AdminModule } from './components/AdminModule';
@@ -104,6 +106,7 @@ const VALID_MODULES: NoxModuleKey[] = [
   'chat',
   'live',
   'kiss',
+  'random-video',
   'wallet',
   'profile',
   'admin',
@@ -759,6 +762,7 @@ function NoxShell() {
     { key: 'posts', label: t('nav.posts'), icon: Zap },
     { key: 'store', label: t('nav.store'), icon: ShoppingBag },
     { key: 'chat', label: t('nav.chat'), icon: MessageSquare },
+    { key: 'random-video', label: 'فيديو عشوائي', icon: Video },
     { key: 'wallet', label: t('nav.wallet'), icon: Wallet },
     { key: 'profile', label: t('nav.profile'), icon: User },
   ];
@@ -1338,6 +1342,10 @@ function NoxShell() {
               onClearInitialDraft={() => setChatInitialDraft(null)}
               onRefreshWallet={() => loadWorkspaceData(session)}
             />
+          )}
+
+          {activeModule === 'random-video' && (
+            <RandomVideoModule session={session} walletBalanceNxc={wallet?.balanceNxc} onRefreshWallet={() => loadWorkspaceData(session)} onExit={() => navigateModule('home')} />
           )}
 
           {activeModule === 'wallet' && (

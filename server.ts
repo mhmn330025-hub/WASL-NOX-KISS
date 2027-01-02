@@ -8,6 +8,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI } from '@google/genai';
 import { getPostgresReadinessStatus } from './server/integrations/postgres';
 import { verifyFirebaseIdToken } from './server/auth/firebaseIdToken';
+import { ensureNoxWelcomeWallet, getNoxWallet } from './server/integrations/supabaseWallet';
 
 dotenv.config();
 
@@ -3511,6 +3512,57 @@ async function verifyAnyUserRequest(
     return { ok: false };
   }
 }
+// ---------------------------------------------------------------------------
+// Canonical Supabase NXC wallet bootstrap/read API (Firebase identity only)
+// ---------------------------------------------------------------------------
+async function getVerifiedFirebaseUid(req: Request): Promise<string | null> {
+  const header = req.headers.authorization;
+  if (!header || !header.startsWith('Bearer ')) return null;
+  const rawToken = header.slice('Bearer '.length).trim();
+  if (!rawToken) return null;
+  const firebaseConfig = getFirebaseAppletConfig();
+  if (!firebaseConfig.projectId) return null;
+  try {
+    const claims = await verifyFirebaseIdToken(rawToken, firebaseConfig.projectId);
+    return claims.sub;
+  } catch {
+    return null;
+  }
+}
+
+app.post('/api/v1/wallet/bootstrap', async (req: Request, res: Response) => {
+  const uid = await getVerifiedFirebaseUid(req);
+  if (!uid) {
+    res.status(401).json({ error: 'جلسة Firebase غير صالحة.' });
+    return;
+  }
+  try {
+    const result = await ensureNoxWelcomeWallet(uid);
+    res.status(200).json({ ok: true, wallet: result });
+  } catch {
+    // Financial operations fail closed; never fall back to Firestore or process memory.
+    res.status(503).json({ error: 'خدمة محفظة NXC غير متاحة حالياً.' });
+  }
+});
+
+app.get('/api/v1/wallet/me', async (req: Request, res: Response) => {
+  const uid = await getVerifiedFirebaseUid(req);
+  if (!uid) {
+    res.status(401).json({ error: 'جلسة Firebase غير صالحة.' });
+    return;
+  }
+  try {
+    const wallet = await getNoxWallet(uid);
+    if (!wallet) {
+      res.status(404).json({ error: 'المحفظة لم تُنشأ بعد.' });
+      return;
+    }
+    res.status(200).json({ ok: true, wallet });
+  } catch {
+    res.status(503).json({ error: 'خدمة محفظة NXC غير متاحة حالياً.' });
+  }
+});
+
 async function verifyAdminRequest(req: Request): Promise<{ ok: boolean; uid?: string; displayName?: string }> {
   const header = req.headers.authorization;
   if (!header || !header.startsWith('Bearer ')) return { ok: false };

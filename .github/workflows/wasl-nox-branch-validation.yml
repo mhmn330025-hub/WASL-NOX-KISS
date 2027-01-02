@@ -26,7 +26,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
       - name: Install Firestore rules test tooling
-        run: npm install --no-save --package-lock=false @firebase/rules-unit-testing firebase-tools
+        run: npm install --no-save --package-lock=false --legacy-peer-deps @firebase/rules-unit-testing firebase-tools
       - name: Run tests with Firestore emulator
         run: npx firebase emulators:exec --only firestore "npm test"
       - name: Type-check

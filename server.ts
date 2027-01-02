@@ -3706,7 +3706,7 @@ app.get('/api/v1/nxc-wallet/recharge/requests', async (req: Request, res: Respon
 });
 
 app.get('/api/v1/nxc-wallet/admin/recharge/requests', async (req: Request, res: Response) => {
-  const admin = await verifyAdminRequest(req);
+  const admin = await verifyFinancialAdminRequest(req);
   if (!admin.ok || !admin.uid) { res.status(403).json({ error: 'صلاحية الإدارة المالية مطلوبة.' }); return; }
   try {
     const requests = await getNoxRechargeRequests(admin.uid, true, 100);
@@ -3717,7 +3717,7 @@ app.get('/api/v1/nxc-wallet/admin/recharge/requests', async (req: Request, res: 
 });
 
 app.post('/api/v1/nxc-wallet/admin/recharge/review', async (req: Request, res: Response) => {
-  const admin = await verifyAdminRequest(req);
+  const admin = await verifyFinancialAdminRequest(req);
   if (!admin.ok || !admin.uid) { res.status(403).json({ error: 'صلاحية الإدارة المالية مطلوبة.' }); return; }
   const { requestId, decision, note } = req.body ?? {};
   if (typeof requestId !== 'string' || (decision !== 'approve' && decision !== 'reject') ||
@@ -3734,6 +3734,35 @@ app.post('/api/v1/nxc-wallet/admin/recharge/review', async (req: Request, res: R
     res.status(409).json({ error: 'تعذرت مراجعة الطلب؛ ربما تمت مراجعته بالفعل أو لم يعد متاحاً.' });
   }
 });
+
+async function verifyFinancialAdminRequest(req: Request): Promise<{ ok: boolean; uid?: string; displayName?: string }> {
+  const header=req.headers.authorization;
+  if(!header||!header.startsWith('Bearer ')) return {ok:false};
+  const token=header.slice('Bearer '.length).trim();
+  const cfg=getFirebaseAppletConfig();
+  if(!token||!cfg.projectId||!cfg.firestoreDatabaseId) return {ok:false};
+  try {
+    const claims=await verifyFirebaseIdToken(token,cfg.projectId);
+    if(typeof claims.email==='string'&&FIREBASE_ADMIN_BOOTSTRAP_EMAIL!==''&&
+       claims.email.toLowerCase()===FIREBASE_ADMIN_BOOTSTRAP_EMAIL&&claims.email_verified===true) {
+      return {ok:true,uid:claims.sub,displayName:typeof claims.name==='string'?claims.name:'مدير NOX'};
+    }
+    if(claims.financial_admin===true||claims.super_admin===true) {
+      return {ok:true,uid:claims.sub,displayName:typeof claims.name==='string'?claims.name:'الإدارة المالية'};
+    }
+    const response=await fetch(
+      `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(cfg.projectId)}/databases/${encodeURIComponent(cfg.firestoreDatabaseId)}/documents/admins/${encodeURIComponent(claims.sub)}`,
+      {headers:{Authorization:`Bearer ${token}`}}
+    );
+    if(!response.ok) return {ok:false};
+    const doc=await response.json() as {fields?:{active?:{booleanValue?:boolean};role?:{stringValue?:string}}};
+    const role=doc.fields?.role?.stringValue;
+    if(doc.fields?.active?.booleanValue===true&&(role==='financial_admin'||role==='super_admin')) {
+      return {ok:true,uid:claims.sub,displayName:typeof claims.name==='string'?claims.name:'الإدارة المالية'};
+    }
+  } catch { return {ok:false}; }
+  return {ok:false};
+}
 
 async function verifyAdminRequest(req: Request): Promise<{ ok: boolean; uid?: string; displayName?: string }> {
   const header = req.headers.authorization;

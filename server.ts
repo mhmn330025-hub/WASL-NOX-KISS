@@ -8,7 +8,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI } from '@google/genai';
 import { getPostgresReadinessStatus } from './server/integrations/postgres';
 import { verifyFirebaseIdToken } from './server/auth/firebaseIdToken';
-import { ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions, sendNoxGift } from './server/integrations/supabaseWallet';
+import { ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions, sendNoxGift, getNoxGiftCatalog } from './server/integrations/supabaseWallet';
 
 dotenv.config();
 
@@ -3615,6 +3615,20 @@ app.get('/api/v1/nxc-wallet/transactions', async (req: Request, res: Response) =
   }
 });
 
+
+app.get('/api/v1/nxc-wallet/gifts/catalog', async (req: Request, res: Response) => {
+  const uid = await getVerifiedFirebaseUid(req);
+  if (!uid) {
+    res.status(401).json({ error: 'جلسة Firebase غير صالحة.' });
+    return;
+  }
+  try {
+    const gifts = await getNoxGiftCatalog();
+    res.status(200).json({ gifts });
+  } catch {
+    res.status(503).json({ error: 'كتالوج الهدايا غير متاح حالياً.' });
+  }
+});
 
 app.post('/api/v1/nxc-wallet/gifts/send', async (req: Request, res: Response) => {
   const senderUid = await getVerifiedFirebaseUid(req);

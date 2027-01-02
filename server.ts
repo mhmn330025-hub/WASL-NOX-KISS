@@ -4585,8 +4585,10 @@ wss.on('connection', (ws) => {
         return;
       }
       const registeredAcc = accountsByUid.get(meta.uid);
-      const isAdultServer = registeredAcc ? registeredAcc.calculatedAge >= 18 : Boolean(msg.ageVerified18);
-      if (room.gameType === 'bottle_spin' && (!isAdultServer || !msg.ageVerified18)) {
+      // Never trust ageVerified18 supplied by a WebSocket client. Firebase users do not
+      // yet have a server-verified, immutable age record in this service, so fail closed.
+      const isAdultServer = registeredAcc ? registeredAcc.calculatedAge >= 18 : false;
+      if (room.gameType === 'bottle_spin' && !isAdultServer) {
         ws.send(
           JSON.stringify({
             event: 'kiss:error',

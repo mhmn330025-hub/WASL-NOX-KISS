@@ -415,28 +415,10 @@ function NoxShell() {
       if (outcome.snapshot) {
         setRewardsSnapshot(outcome.snapshot);
       }
-      if (outcome.balanceNxc !== undefined) {
-        setWallet((prev) =>
-          prev
-            ? { ...prev, balanceNxc: outcome.balanceNxc! }
-            : {
-                uid: session?.uid || '',
-                balanceNxc: outcome.balanceNxc!,
-                totalEarnedNxc: outcome.balanceNxc!,
-                totalSpentNxc: 0,
-                updatedAt: new Date().toISOString(),
-              },
-        );
-      } else if (outcome.amountNxc > 0) {
-        setWallet((prev) =>
-          prev
-            ? {
-                ...prev,
-                balanceNxc: prev.balanceNxc + outcome.amountNxc,
-                totalEarnedNxc: prev.totalEarnedNxc + outcome.amountNxc,
-              }
-            : prev,
-        );
+      // Never synthesize or increment a wallet balance from a UI reward response.
+      // Supabase is the only source of truth; refresh the canonical wallet after a reward.
+      if (outcome.balanceNxc !== undefined || outcome.amountNxc > 0) {
+        if (session) void loadWorkspaceData(session);
       }
       if (outcome.xp !== undefined || outcome.level !== undefined || outcome.xpAwarded > 0) {
         setSession((prev) => {
@@ -453,9 +435,6 @@ function NoxShell() {
             },
           };
         });
-      }
-      if (session && outcome.amountNxc > 0) {
-        void loadWorkspaceData(session);
       }
     },
     [session, loadWorkspaceData],

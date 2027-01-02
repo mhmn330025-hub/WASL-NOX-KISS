@@ -250,3 +250,14 @@ export async function claimNoxDailyCheckinSecure() {
   const result = await claimNoxDailyCheckinCall();
   return result.data;
 }
+
+
+const getNoxDailyRewardsStateCall = httpsCallable<void, {
+  todayKey: string; streakCount: number; checkedInToday: boolean;
+  questProgress: Record<string, number>; claimedQuestIds: string[];
+  freeWheelUsedToday: boolean; arcadeWinsToday: number;
+}>(functions, 'getNoxDailyRewardsState');
+export async function getNoxDailyRewardsStateSecure() {
+  const result = await getNoxDailyRewardsStateCall();
+  return result.data;
+}

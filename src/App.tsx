@@ -377,15 +377,17 @@ function NoxShell() {
             });
             if (res.ok) {
               const data = await res.json();
-              setWallet({
-                uid: sess.uid,
-                balanceNxc: typeof data.balanceNxc === 'number' ? data.balanceNxc : 100,
-                totalEarnedNxc: typeof data.totalEarnedNxc === 'number' ? data.totalEarnedNxc : 100,
-                totalSpentNxc: typeof data.totalSpentNxc === 'number' ? data.totalSpentNxc : 0,
-                earningsDiamonds: typeof data.earningsDiamonds === 'number' ? data.earningsDiamonds : 0,
-                withdrawnNxc: typeof data.withdrawnNxc === 'number' ? data.withdrawnNxc : 0,
-                updatedAt: new Date().toISOString(),
-              });
+              if (typeof data.balanceNxc === 'number' && Number.isFinite(data.balanceNxc)) {
+                setWallet({
+                  uid: sess.uid,
+                  balanceNxc: data.balanceNxc,
+                  totalEarnedNxc: typeof data.totalEarnedNxc === 'number' ? data.totalEarnedNxc : 0,
+                  totalSpentNxc: typeof data.totalSpentNxc === 'number' ? data.totalSpentNxc : 0,
+                  earningsDiamonds: typeof data.earningsDiamonds === 'number' ? data.earningsDiamonds : 0,
+                  withdrawnNxc: typeof data.withdrawnNxc === 'number' ? data.withdrawnNxc : 0,
+                  updatedAt: new Date().toISOString(),
+                });
+              }
               if (Array.isArray(data.transactions)) {
                 setTransactions(data.transactions);
               }
@@ -394,30 +396,14 @@ function NoxShell() {
             // fallback below
           }
         }
-        setWallet((prev) =>
-          prev ?? {
-            uid: sess.uid,
-            balanceNxc: 100,
-            totalEarnedNxc: 100,
-            totalSpentNxc: 0,
-            updatedAt: new Date().toISOString(),
-          },
-        );
+        // Never fabricate a wallet balance when the backend did not return one.
         void fetchDailyRewardsState(sess).then((snap) => setRewardsSnapshot(snap));
         return;
       }
 
       if (options?.skipDirectFirestore) {
-        setWallet((prev) =>
-          options?.fallbackWallet ??
-          prev ?? {
-            uid: sess.uid,
-            balanceNxc: 100,
-            totalEarnedNxc: 100,
-            totalSpentNxc: 0,
-            updatedAt: new Date().toISOString(),
-          },
-        );
+        if (options?.fallbackWallet) setWallet(options.fallbackWallet);
+        // A missing wallet remains unavailable; do not display a made-up opening balance.
         void fetchDailyRewardsState(sess).then((snap) => setRewardsSnapshot(snap));
         return;
       }

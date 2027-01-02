@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions } from '../server/integrations/supabaseWallet.js';
+import { ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions, getNoxPaymentSettings, setNoxPaymentSettings } from '../server/integrations/supabaseWallet.js';
 
 const env = {
   SUPABASE_URL: 'https://example.supabase.co',
@@ -226,4 +226,33 @@ test('recharge review adapter calls the privileged atomic review RPC', async () 
   assert.equal(result.creditedNxc,63000);
   assert.equal(result.firstRechargeBonusNxc,30000);
   assert.equal(mock.url,'https://example.supabase.co/rest/v1/rpc/nox_review_recharge_request');
+});
+
+
+test('payment settings are read from the Supabase RPC and validated', async () => {
+  const mock = mockFetch({
+    method: 'vodafone_cash',
+    destinationNumber: '01012345678',
+    instructions: 'حوّل ثم أرسل المرجع',
+    updatedAt: '2027-01-02T00:00:00Z',
+  });
+  const settings = await getNoxPaymentSettings(env, { fetcher: mock.fetcher });
+  assert.equal(settings.destinationNumber, '01012345678');
+  assert.equal(mock.url, 'https://example.supabase.co/rest/v1/rpc/nox_get_payment_settings');
+});
+
+test('payment settings can be disabled with an empty destination number', async () => {
+  const mock = mockFetch({
+    method: 'vodafone_cash',
+    destinationNumber: '',
+    instructions: 'الشحن متوقف مؤقتاً',
+    updatedAt: '2027-01-02T00:00:00Z',
+  });
+  const settings = await setNoxPaymentSettings('admin-uid', '', 'الشحن متوقف مؤقتاً', env, { fetcher: mock.fetcher });
+  assert.equal(settings.destinationNumber, '');
+  assert.match(String(mock.init?.body), /"p_destination_number":""/);
+});
+
+test('payment settings reject invalid destination numbers before calling Supabase', async () => {
+  await assert.rejects(() => setNoxPaymentSettings('admin-uid', 'bad-number!', undefined, env, { fetcher: mockFetch({}).fetcher }));
 });

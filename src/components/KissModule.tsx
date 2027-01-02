@@ -469,7 +469,20 @@ export function KissModule({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-
+            <button
+              type="button"
+              onClick={() => {
+                leaveRoom();
+                if (onNavigate) onNavigate('home');
+                else onExitFullscreen?.();
+              }}
+              className="inline-flex items-center gap-2 rounded-xl border border-[var(--nox-border)] bg-[var(--nox-surface)] px-4 py-2.5 text-sm font-bold text-[var(--nox-text)] hover:bg-[var(--nox-hover)] transition-colors"
+              aria-label="الخروج من لعبة NOX KISS والعودة للرئيسية"
+              title="الخروج من اللعبة"
+            >
+              <X className="w-4 h-4" />
+              خروج من اللعبة
+            </button>
 
             <button
               type="button"

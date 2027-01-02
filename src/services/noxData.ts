@@ -440,7 +440,7 @@ export async function ensureAdminDefaultsSeeded(isAdmin: boolean, adminUid: stri
       await setDoc(settingsRef, {
         orangeCashNumber: '',
         orangeCashInstructions:
-          'قم بتحويل قيمة الباقة إلى رقم Orange Cash الموضح، ثم أدخل رقم الهاتف المحوّل منه والرقم المرجعي للعملية لإتمام المراجعة.',
+          'قم بتحويل قيمة الباقة إلى رقم Vodafone Cash الموضح، ثم أدخل رقم الهاتف المحوّل منه والرقم المرجعي للعملية لإتمام المراجعة.',
         liveEnabled: true,
         gamesMaxRooms: 100,
         gamesMaxPlayersPerRoom: 10,
@@ -2246,7 +2246,7 @@ export async function fetchSystemSettings(): Promise<NoxSystemSettings> {
         id: 'global',
         orangeCashNumber: '',
         orangeCashInstructions:
-          'قم بالتحويل إلى رقم Orange Cash المعتمد ثم أدخل قيمة الشحن والرقم المرجعي للعملية لإرسال الطلب للمراجعة الإدارية.',
+          'قم بالتحويل إلى رقم Vodafone Cash المعتمد ثم أدخل قيمة الشحن والرقم المرجعي للعملية لإرسال الطلب للمراجعة الإدارية.',
         liveEnabled: true,
         gamesMaxRooms: 100,
         gamesMaxPlayersPerRoom: 10,

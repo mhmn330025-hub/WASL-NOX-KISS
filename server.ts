@@ -8,7 +8,7 @@ import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI } from '@google/genai';
 import { getPostgresReadinessStatus } from './server/integrations/postgres';
 import { verifyFirebaseIdToken } from './server/auth/firebaseIdToken';
-import { ensureNoxWelcomeWallet, getNoxWallet } from './server/integrations/supabaseWallet';
+import { ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions } from './server/integrations/supabaseWallet';
 
 dotenv.config();
 
@@ -3560,6 +3560,26 @@ app.get('/api/v1/wallet/me', async (req: Request, res: Response) => {
     res.status(200).json({ ok: true, wallet });
   } catch {
     res.status(503).json({ error: 'خدمة محفظة NXC غير متاحة حالياً.' });
+  }
+});
+
+app.get('/api/v1/wallet/transactions', async (req: Request, res: Response) => {
+  const uid = await getVerifiedFirebaseUid(req);
+  if (!uid) {
+    res.status(401).json({ error: 'جلسة Firebase غير صالحة.' });
+    return;
+  }
+  const rawLimit = req.query.limit;
+  const requestedLimit = typeof rawLimit === 'string' ? Number(rawLimit) : 40;
+  if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) {
+    res.status(400).json({ error: 'عدد معاملات المحفظة المطلوب غير صالح.' });
+    return;
+  }
+  try {
+    const transactions = await getNoxWalletTransactions(uid, requestedLimit);
+    res.status(200).json({ ok: true, transactions });
+  } catch {
+    res.status(503).json({ error: 'سجل محفظة NXC غير متاح حالياً.' });
   }
 });
 

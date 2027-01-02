@@ -2109,6 +2109,15 @@ app.post('/api/v1/random-video/search', async (req: Request, res: Response) => {
   });
 });
 
+// Legacy process-memory wallet routes are blocked. NXC balances and history
+// must only be served by the Firebase-token-verified Supabase API below.
+app.use('/api/v1/wallet', (_req: Request, res: Response) => {
+  res.status(503).json({
+    code: 'NXC_WALLET_MIGRATION_IN_PROGRESS',
+    error: 'محفظة NXC القديمة غير مفعّلة. استخدم خدمة المحفظة الأساسية.',
+  });
+});
+
 // ---------------------------------------------------------------------------
 // Idempotency Guard Endpoint for Financial Operations
 // ---------------------------------------------------------------------------
@@ -2276,7 +2285,7 @@ app.post('/api/v1/wallet/unlock-video', requireLocalAuth, (req: AuthedRequest, r
   });
 });
 
-app.get('/api/v1/wallet/transactions', requireLocalAuth, (req: AuthedRequest, res: Response) => {
+app.get('/api/v1/nxc-wallet/transactions', requireLocalAuth, (req: AuthedRequest, res: Response) => {
   const account = req.account!;
   const transactions = localWalletTxLedger
     .filter((tx) => tx.uid === account.uid)
@@ -3530,7 +3539,7 @@ async function getVerifiedFirebaseUid(req: Request): Promise<string | null> {
   }
 }
 
-app.post('/api/v1/wallet/bootstrap', async (req: Request, res: Response) => {
+app.post('/api/v1/nxc-wallet/bootstrap', async (req: Request, res: Response) => {
   const uid = await getVerifiedFirebaseUid(req);
   if (!uid) {
     res.status(401).json({ error: 'جلسة Firebase غير صالحة.' });
@@ -3545,7 +3554,7 @@ app.post('/api/v1/wallet/bootstrap', async (req: Request, res: Response) => {
   }
 });
 
-app.get('/api/v1/wallet/me', async (req: Request, res: Response) => {
+app.get('/api/v1/nxc-wallet/me', async (req: Request, res: Response) => {
   const uid = await getVerifiedFirebaseUid(req);
   if (!uid) {
     res.status(401).json({ error: 'جلسة Firebase غير صالحة.' });
@@ -3563,7 +3572,7 @@ app.get('/api/v1/wallet/me', async (req: Request, res: Response) => {
   }
 });
 
-app.get('/api/v1/wallet/transactions', async (req: Request, res: Response) => {
+app.get('/api/v1/nxc-wallet/transactions', async (req: Request, res: Response) => {
   const uid = await getVerifiedFirebaseUid(req);
   if (!uid) {
     res.status(401).json({ error: 'جلسة Firebase غير صالحة.' });

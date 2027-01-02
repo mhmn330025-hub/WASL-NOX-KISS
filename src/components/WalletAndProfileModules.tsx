@@ -609,12 +609,13 @@ export function WalletModule({
               </div>
             </div>
 
-            <form onSubmit={handleSubmitPayout} className="space-y-3">
+            <form onSubmit={(event) => event.preventDefault()} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs text-[var(--nox-muted)] mb-1">عدد الماسات للسحب</label>
                   <input
                     type="number"
+                    disabled
                     min={MIN_PAYOUT_DIAMONDS}
                     step={50}
                     required
@@ -634,6 +635,7 @@ export function WalletModule({
               <div>
                 <label className="block text-xs text-[var(--nox-muted)] mb-1">وسيلة الاستلام</label>
                 <select
+                  disabled
                   value={payoutMethod}
                   onChange={(e) => setPayoutMethod(e.target.value as NoxPayoutRequest['method'])}
                   className="w-full bg-[var(--nox-bg)] border border-[var(--nox-border)] rounded-2xl px-3 py-2 text-xs text-[var(--nox-text)] outline-none"
@@ -649,6 +651,7 @@ export function WalletModule({
                 <label className="block text-xs text-[var(--nox-muted)] mb-1">رقم المحفظة أو عنوان InstaPay / الحساب</label>
                 <input
                   type="text"
+                  disabled
                   required
                   value={payoutDest}
                   onChange={(e) => setPayoutDest(e.target.value)}

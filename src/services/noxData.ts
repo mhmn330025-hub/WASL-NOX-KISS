@@ -87,7 +87,16 @@ import {
 } from '../lib/noxProgression';
 
 function beginPendingIdempotentAction(scope: string, identity: string): { idempotencyKey: string; complete: () => void } {
-  const storageKey = `wasl_nox_pending:${scope}:${encodeURIComponent(identity).slice(0, 240)}`;
+  // Store only a non-reversible fingerprint in the browser key; never put addresses or phone numbers in storage keys.
+  let first = 0x811c9dc5;
+  let second = 0x9e3779b9;
+  for (let i = 0; i < identity.length; i += 1) {
+    const code = identity.charCodeAt(i);
+    first = Math.imul(first ^ code, 0x01000193);
+    second = Math.imul(second ^ code, 0x85ebca6b);
+  }
+  const fingerprint = (first >>> 0).toString(16) + (second >>> 0).toString(16);
+  const storageKey = `wasl_nox_pending:${scope}:${fingerprint}`;
   try {
     const existing = localStorage.getItem(storageKey);
     const idempotencyKey = existing || crypto.randomUUID();

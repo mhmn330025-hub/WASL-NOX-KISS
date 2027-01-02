@@ -104,6 +104,55 @@ test('even verified clients cannot create wallets directly', async () => {
   }));
 });
 
+test('authenticated clients cannot create reward claims, store orders, or payout requests', async () => {
+  const db = env.authenticatedContext('new-user', {
+    email: 'new@example.test',
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(setDoc(doc(db, 'reward_claims/client-claim'), {
+    uid: 'new-user', category: 'quest', claimKey: 'quest:1',
+    amountNxc: 100, xpAwarded: 50, createdAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(db, 'store_orders/client-order'), {
+    buyerUid: 'new-user', merchantUid: 'merchant', productId: 'product',
+    totalNxc: 10, paymentMethod: 'cash', status: 'pending',
+    createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
+  }));
+  await assertFails(setDoc(doc(db, 'payout_requests/client-payout'), {
+    uid: 'new-user', username: 'newuser', diamondsRequested: 500,
+    amountNxc: 100, amountEgp: 50, method: 'orange_cash',
+    destination: '01000000000', status: 'pending', createdAt: serverTimestamp(),
+  }));
+});
+
+test('clients cannot approve or reject recharge and payout requests directly', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const adminDb = context.firestore();
+    const now = new Date();
+    await setDoc(doc(adminDb, 'recharge_requests/recharge-1'), {
+      uid: 'new-user', username: 'newuser', amountNxc: 100, amountEgp: 50,
+      transferReference: 'REF123', senderPhone: '01000000000',
+      status: 'pending', createdAt: now,
+    });
+    await setDoc(doc(adminDb, 'payout_requests/payout-1'), {
+      uid: 'new-user', username: 'newuser', diamondsRequested: 500,
+      amountNxc: 100, amountEgp: 50, method: 'orange_cash',
+      destination: '01000000000', status: 'pending', createdAt: now,
+    });
+  });
+
+  const adminLikeDb = env.authenticatedContext('admin-user', {
+    email: 'admin@example.test', email_verified: true,
+  }).firestore();
+  await assertFails(updateDoc(doc(adminLikeDb, 'recharge_requests/recharge-1'), {
+    status: 'approved', reviewedBy: 'admin-user', reviewedAt: serverTimestamp(),
+  }));
+  await assertFails(updateDoc(doc(adminLikeDb, 'payout_requests/payout-1'), {
+    status: 'paid', reviewedBy: 'admin-user', reviewedAt: serverTimestamp(),
+  }));
+});
+
 test('unverified authenticated members can read and send chat messages, but non-members cannot', async () => {
   await env.withSecurityRulesDisabled(async (context) => {
     const adminDb = context.firestore();

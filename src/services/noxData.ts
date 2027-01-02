@@ -80,7 +80,6 @@ import {
 import {
   BASE_FREE_FRAMES,
   DIAMOND_PER_NXC,
-  EGP_PER_100_DIAMONDS,
   MIN_PAYOUT_DIAMONDS,
   calculateLevelFromProgressXp,
   getFrameSpec,

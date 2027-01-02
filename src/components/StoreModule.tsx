@@ -1263,9 +1263,14 @@ export function StoreModule({
                   )}
                 </div>
 
+                {!canSubmitStoreOrders() && (
+                  <div role="status" className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] font-bold text-amber-600">
+                    الشراء متوقف مؤقتًا حتى اكتمال ربط الطلبات الآمن. لن يتم خصم رصيد أو تسجيل طلب الآن.
+                  </div>
+                )}
                 <button
                   type="submit"
-                  disabled={checkingOut}
+                  disabled={checkingOut || !canSubmitStoreOrders()}
                   className="w-full min-h-[46px] rounded-full bg-nox-gradient text-white text-xs font-extrabold flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60 shadow-md"
                 >
                   <CheckCircle2 className="w-4 h-4" />

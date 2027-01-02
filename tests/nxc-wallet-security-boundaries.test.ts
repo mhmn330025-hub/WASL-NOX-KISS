@@ -113,3 +113,15 @@ test('first-recharge bonus is granted only on approval and only once under walle
   assert.match(migration, /first_recharge_at=COALESCE\(first_recharge_at,now\(\)\)/);
   assert.match(migration, /status='approved'[\s\S]*?credited_at=now\(\)/);
 });
+
+test('reward UI responses never synthesize or increment the canonical wallet balance', async () => {
+  const source = await read('src/App.tsx');
+  const start = source.indexOf('const handleRewardApplied = useCallback(');
+  const end = source.indexOf('const syncCurrentFirebaseUser = useCallback(', start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const block = source.slice(start, end);
+  assert.doesNotMatch(block, /setWallet\s*\(/);
+  assert.match(block, /loadWorkspaceData\(session\)/);
+  assert.match(block, /Supabase is the only source of truth/);
+});

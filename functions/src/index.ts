@@ -645,3 +645,104 @@ export const unlockPaidNoxVideo = onCall(
     });
   },
 );
+
+
+export const purchaseNoxStoreProduct = onCall(
+  { region: 'us-central1', maxInstances: 20 },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
+    const productId = cleanText(request.data?.productId, 1, 128);
+    const idempotencyKey = cleanText(request.data?.idempotencyKey, 8, 128);
+    const quantity = Number(request.data?.quantity);
+    if (!Number.isSafeInteger(quantity) || quantity < 1 || quantity > 50) {
+      throw new HttpsError('invalid-argument', 'الكمية يجب أن تكون من 1 إلى 50.');
+    }
+    const paymentMethod = request.data?.paymentMethod === 'cash' ? 'cash' : 'nxc';
+    const recipientName = cleanText(request.data?.recipientName, 2, 80);
+    const shippingPhone = cleanText(request.data?.shippingPhone, 6, 30);
+    const shippingAddress = cleanText(request.data?.shippingAddress, 5, 300);
+    const shippingCity = cleanText(request.data?.shippingCity, 2, 80);
+    const gpsLat = request.data?.gpsLat;
+    const gpsLng = request.data?.gpsLng;
+    if ((gpsLat !== undefined || gpsLng !== undefined) &&
+        (typeof gpsLat !== 'number' || typeof gpsLng !== 'number' ||
+         !Number.isFinite(gpsLat) || !Number.isFinite(gpsLng) ||
+         Math.abs(gpsLat) > 90 || Math.abs(gpsLng) > 180)) {
+      throw new HttpsError('invalid-argument', 'إحداثيات التوصيل غير صحيحة.');
+    }
+    const opId = operationDocId(uid, idempotencyKey);
+    const opRef = firestore.collection('wallet_operations').doc(opId);
+    const productRef = firestore.collection('store_products').doc(productId);
+    const buyerWalletRef = firestore.collection('wallets').doc(uid);
+    const buyerProfileRef = firestore.collection('users_public').doc(uid);
+    const orderId = 'order_' + opId.slice(0, 40);
+    const orderRef = firestore.collection('store_orders').doc(orderId);
+    const debitRef = firestore.collection('wallet_transactions').doc(opId + '_debit');
+    const creditRef = firestore.collection('wallet_transactions').doc(opId + '_credit');
+    return firestore.runTransaction(async (tx) => {
+      const [op, product, buyerProfile] = await Promise.all([tx.get(opRef), tx.get(productRef), tx.get(buyerProfileRef)]);
+      if (op.exists) return { status: 'already_ordered', duplicate: true, orderId };
+      if (!product.exists || product.data()?.active !== true) throw new HttpsError('not-found', 'المنتج غير متاح حالياً.');
+      if (!buyerProfile.exists) throw new HttpsError('failed-precondition', 'الملف الشخصي غير مكتمل.');
+      const prod = product.data()!;
+      const merchantUid = cleanText(prod.merchantUid, 1, 128);
+      if (merchantUid === uid) throw new HttpsError('failed-precondition', 'لا يمكنك شراء منتج من متجرك.');
+      const merchantRef = firestore.collection('store_merchants').doc(merchantUid);
+      const merchantWalletRef = firestore.collection('wallets').doc(merchantUid);
+      const [merchant, buyerWallet, merchantWallet] = await Promise.all([
+        tx.get(merchantRef), paymentMethod === 'nxc' ? tx.get(buyerWalletRef) : Promise.resolve(null),
+        paymentMethod === 'nxc' ? tx.get(merchantWalletRef) : Promise.resolve(null),
+      ]);
+      if (!merchant.exists || merchant.data()?.active !== true) throw new HttpsError('failed-precondition', 'المتجر غير نشط.');
+      const stock = safeWalletAmount(prod.stock);
+      const unitPrice = safeWalletAmount(prod.priceNxc);
+      if (unitPrice <= 0 || stock < quantity) throw new HttpsError('failed-precondition', 'المخزون أو سعر المنتج غير صالح.');
+      const totalNxc = unitPrice * quantity;
+      if (!Number.isSafeInteger(totalNxc)) throw new HttpsError('failed-precondition', 'قيمة الطلب تتجاوز الحد الآمن.');
+      const buyerData = buyerProfile.data()!;
+      let balanceAfter = 0;
+      if (paymentMethod === 'nxc') {
+        if (!buyerWallet?.exists || !merchantWallet?.exists) throw new HttpsError('failed-precondition', 'محفظة المشتري أو التاجر غير مهيأة؛ لم يتم إنشاء الطلب.');
+        const buyer = buyerWallet.data()!;
+        const merchantBalance = merchantWallet.data()!;
+        const balance = safeWalletAmount(buyer.balanceNxc);
+        const spent = safeWalletAmount(buyer.totalSpentNxc);
+        const sellerBalance = safeWalletAmount(merchantBalance.balanceNxc);
+        const sellerEarned = safeWalletAmount(merchantBalance.totalEarnedNxc);
+        if (balance < totalNxc) throw new HttpsError('failed-precondition', 'رصيد NXC غير كافٍ.');
+        if (!Number.isSafeInteger(sellerBalance + totalNxc) || !Number.isSafeInteger(sellerEarned + totalNxc) || !Number.isSafeInteger(spent + totalNxc)) {
+          throw new HttpsError('failed-precondition', 'تجاوزت العملية الحد الآمن للأرصدة.');
+        }
+        balanceAfter = balance - totalNxc;
+        const now = FieldValue.serverTimestamp();
+        tx.update(buyerWalletRef, { balanceNxc: balanceAfter, totalSpentNxc: spent + totalNxc, updatedAt: now });
+        tx.update(merchantWalletRef, { balanceNxc: sellerBalance + totalNxc, totalEarnedNxc: sellerEarned + totalNxc, updatedAt: now });
+        tx.create(debitRef, { uid, counterpartyUid: merchantUid, type: 'store_purchase', amountNxc: totalNxc, direction: 'debit', referenceId: orderId, idempotencyKey: idempotencyKey + ':debit', note: 'شراء من متجر NOX', createdAt: now });
+        tx.create(creditRef, { uid: merchantUid, counterpartyUid: uid, type: 'store_sale', amountNxc: totalNxc, direction: 'credit', referenceId: orderId, idempotencyKey: idempotencyKey + ':credit', note: 'مبيعات متجر NOX', createdAt: now });
+      } else {
+        if (buyerWallet?.exists) balanceAfter = safeWalletAmount(buyerWallet.data()?.balanceNxc);
+      }
+      const now = FieldValue.serverTimestamp();
+      const createdAt = new Date().toISOString();
+      const order = {
+        buyerUid: uid, buyerName: String(buyerData.displayName || '').slice(0, 80),
+        buyerUsername: String(buyerData.username || '').slice(0, 40),
+        merchantUid, merchantStoreName: String(prod.merchantStoreName || merchant.data()?.storeName || '').slice(0, 100),
+        productId, productTitle: String(prod.title || '').slice(0, 140),
+        productImageUrl: String(prod.imageUrl || '').slice(0, 500), quantity,
+        unitPriceNxc: unitPrice, totalNxc, recipientName, shippingPhone,
+        shippingAddress, shippingCity, paymentMethod, ...(gpsLat !== undefined ? { gpsLat, gpsLng } : {}),
+        status: 'pending', trackingNote: paymentMethod === 'cash' ? 'الدفع كاش عند الاستلام' : 'تم الدفع بعملة نوكس (NXC)',
+        createdAt: now, updatedAt: now,
+      };
+      tx.update(productRef, { stock: stock - quantity, salesCount: safeWalletAmount(prod.salesCount || 0) + quantity, updatedAt: now });
+      tx.update(merchantRef, { salesCount: safeWalletAmount(merchant.data()?.salesCount || 0) + quantity, updatedAt: now });
+      tx.create(orderRef, order);
+      tx.create(opRef, { uid, type: 'store_purchase', orderId, productId, quantity, totalNxc: paymentMethod === 'nxc' ? totalNxc : 0, createdAt: now });
+      return { status: 'created', duplicate: false, orderId, balanceNxc: balanceAfter, order: {
+        id: orderId, ...order, createdAt, updatedAt: createdAt,
+      } };
+    });
+  },
+);

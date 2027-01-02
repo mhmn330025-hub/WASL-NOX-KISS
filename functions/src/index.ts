@@ -940,7 +940,7 @@ export const updateNoxStoreOrderStatus = onCall(
       const [orderSnap, adminSnap] = await Promise.all([tx.get(orderRef), tx.get(adminRef)]);
       if (!orderSnap.exists) throw new HttpsError('not-found', 'الطلب غير موجود.');
       const order = orderSnap.data()!;
-      const isAdmin = request.auth?.token?.admin === true || adminSnap.exists;
+      const isAdmin = request.auth?.token?.admin === true || adminSnap.data()?.active === true;
       const isMerchant = order.merchantUid === uid;
       const isBuyer = order.buyerUid === uid;
       const current = String(order.status || '');

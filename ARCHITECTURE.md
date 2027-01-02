@@ -37,7 +37,8 @@ Firestore-wallet, and local in-memory persistence assumptions.
 
 ### Wallet cutover status (repository code only)
 
-- The Firebase client now calls the Node.js API for welcome-wallet bootstrap, wallet balance, and transaction history. The API derives identity from a verified Firebase ID token and uses the server-only Supabase adapter.
+- The Firebase client now calls `/api/v1/nxc-wallet/*` for welcome-wallet bootstrap, wallet balance, and transaction history. The API derives identity from a verified Firebase ID token and uses the server-only Supabase adapter.
+- Legacy `/api/v1/wallet/*` process-memory endpoints are blocked at the Express layer to prevent route collisions and split-brain wallet reads/writes.
 - Added the forward-only migration `003_nox_core_wallet_history.sql` for bounded ledger reads. It depends on migration 002.
 - Legacy Firebase callable handlers that mutate NXC balances or wallet-related requests are now fail-closed. They must not be re-enabled until equivalent atomic Supabase operations and end-to-end tests exist.
 - The legacy Firestore callable handlers for gifts, NXC purchases, recharge approval, payout reservation/review, paid video unlocks, and daily rewards are therefore unavailable for now. This is intentional protection against split-brain balances.

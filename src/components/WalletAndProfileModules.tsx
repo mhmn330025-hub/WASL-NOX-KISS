@@ -102,7 +102,7 @@ export function WalletModule({
 }: WalletModuleProps) {
   const [walletTab, setWalletTab] = useState<'recharge' | 'earnings' | 'vip'>('recharge');
   const [selectedPkg, setSelectedPkg] = useState<NoxPackage | null>(packages[0] || null);
-  const [amountNxc, setAmountNxc] = useState(packages[0]?.amountNxc || 100);
+  const [amountNxc, setAmountNxc] = useState(packages[0] ? packages[0].amountNxc + packages[0].bonusNxc : 0);
   const [amountEgp, setAmountEgp] = useState(0);
   const [senderPhone, setSenderPhone] = useState('');
   const [transferRef, setTransferRef] = useState('');

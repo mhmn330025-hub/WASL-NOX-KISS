@@ -1,6 +1,7 @@
 name: WASL NOX branch validation
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - cleanup-demo-content

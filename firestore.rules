@@ -1042,48 +1042,12 @@ service cloud.firestore {
 
     // Wallets
     match /wallets/{userId} {
-      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow get: if isValidId(userId) && (isSelf(userId) || isAdmin());
       allow list: if isAdmin();
       // Wallets must be provisioned by a trusted server-side process only.
       allow create: if false;
-      allow update: if isValidId(userId) && isVerifiedUser() && isValidWallet(incoming())
-        && incoming().uid == existing().uid
-        && incoming().updatedAt == request.time
-        && (
-          isAdmin() ||
-          (isOwner(userId)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['balanceNxc', 'totalSpentNxc', 'updatedAt'])
-            && incoming().balanceNxc < existing().balanceNxc
-            && incoming().totalEarnedNxc == existing().totalEarnedNxc
-            && incoming().totalSpentNxc == existing().totalSpentNxc + (existing().balanceNxc - incoming().balanceNxc)) ||
-          (isOwner(userId)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['balanceNxc', 'totalEarnedNxc', 'lastRewardClaimId', 'updatedAt'])
-            && 'lastRewardClaimId' in incoming()
-            && isValidId(incoming().lastRewardClaimId)
-            && incoming().balanceNxc > existing().balanceNxc
-            && (incoming().balanceNxc - existing().balanceNxc) <= 100
-            && (incoming().balanceNxc - existing().balanceNxc) == (incoming().totalEarnedNxc - existing().totalEarnedNxc)
-            && incoming().totalSpentNxc == existing().totalSpentNxc
-            && !exists(/databases/$(database)/documents/reward_claims/$(incoming().lastRewardClaimId))
-            && existsAfter(/databases/$(database)/documents/reward_claims/$(incoming().lastRewardClaimId))
-            && getAfter(/databases/$(database)/documents/reward_claims/$(incoming().lastRewardClaimId)).data.uid == request.auth.uid
-            && getAfter(/databases/$(database)/documents/reward_claims/$(incoming().lastRewardClaimId)).data.amountNxc == (incoming().balanceNxc - existing().balanceNxc)) ||
-          (isOwner(userId)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['earningsDiamonds', 'withdrawnNxc', 'updatedAt'])
-            && incoming().balanceNxc == existing().balanceNxc
-            && incoming().totalEarnedNxc == existing().totalEarnedNxc
-            && incoming().totalSpentNxc == existing().totalSpentNxc
-            && ('earningsDiamonds' in existing())
-            && incoming().earningsDiamonds < existing().earningsDiamonds
-            && (existing().earningsDiamonds - incoming().earningsDiamonds) >= 500) ||
-          (!isOwner(userId)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['balanceNxc', 'totalEarnedNxc', 'earningsDiamonds', 'updatedAt'])
-            && incoming().balanceNxc > existing().balanceNxc
-            && incoming().totalSpentNxc == existing().totalSpentNxc
-            && (!('earningsDiamonds' in incoming()) || (incoming().earningsDiamonds >= existing().get('earningsDiamonds', 0) && incoming().earningsDiamonds <= existing().get('earningsDiamonds', 0) + (incoming().balanceNxc - existing().balanceNxc) * 10))
-            && (incoming().balanceNxc - existing().balanceNxc) == (incoming().totalEarnedNxc - existing().totalEarnedNxc)
-            && (get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.balanceNxc - getAfter(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.balanceNxc) == (incoming().balanceNxc - existing().balanceNxc))
-        );
+      // All balance and wallet mutations are server-owned; Admin SDK bypasses these client rules.
+      allow update: if false;
       allow delete: if false;
     }
 
@@ -1100,23 +1064,9 @@ service cloud.firestore {
     // Wallet Transactions (Immutable Ledger)
     match /wallet_transactions/{txId} {
       allow get: if isValidId(txId) && isSignedIn() && (existing().uid == request.auth.uid || existing().counterpartyUid == request.auth.uid || isAdmin());
-      allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if isValidId(txId) && isVerifiedUser() && isValidWalletTx(incoming())
-        && incoming().createdAt == request.time
-        && (
-          isAdmin() ||
-          (incoming().uid == request.auth.uid && incoming().type == 'gift_send') ||
-          (incoming().uid == request.auth.uid && incoming().type in ['vip_upgrade', 'frame_purchase', 'video_unlock', 'store_purchase']
-            && get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.balanceNxc - getAfter(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.balanceNxc == incoming().amountNxc) ||
-          (incoming().uid == request.auth.uid && incoming().type == 'game_reward'
-            && incoming().direction == 'credit'
-            && incoming().amountNxc <= 100
-            && getAfter(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.balanceNxc - get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.balanceNxc == incoming().amountNxc) ||
-          (incoming().uid == request.auth.uid && incoming().type == 'creator_payout'
-            && get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.earningsDiamonds > getAfter(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.earningsDiamonds) ||
-          (incoming().counterpartyUid == request.auth.uid && incoming().type in ['gift_receive', 'video_earning', 'store_sale']
-            && get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.balanceNxc - getAfter(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.balanceNxc == incoming().amountNxc)
-        );
+      allow list: if isSignedIn() && (resource.data.uid == request.auth.uid || isAdmin());
+      // Immutable ledger entries are written only by trusted server-side services.
+      allow create: if false;
       allow update, delete: if false;
     }
 

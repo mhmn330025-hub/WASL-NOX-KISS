@@ -66,7 +66,7 @@ describe('Firebase ID token verification', () => {
     for (const overrides of [
       { iat: Math.floor(NOW / 1000) + 120 },
       { auth_time: Math.floor(NOW / 1000) + 120 },
-      { auth_time: Math.floor(NOW / 1000) + 20, iat: Math.floor(NOW / 1000) - 10 },
+      { auth_time: Math.floor(NOW / 1000) + 20, iat: Math.floor(NOW / 1000) - 100 },
       { exp: Math.floor(NOW / 1000) + 7200 },
       { exp: Math.floor(NOW / 1000) - 20, iat: Math.floor(NOW / 1000) - 10 },
     ]) {

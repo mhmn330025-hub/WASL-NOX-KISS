@@ -790,7 +790,7 @@ export const claimNoxDailyCheckin = onCall(
     const stateRef = firestore.collection('reward_state').doc(uid);
     const walletRef = firestore.collection('wallets').doc(uid);
     const profileRef = firestore.collection('users_public').doc(uid);
-    const claimId = uid + '_checkin_' + todayKey;
+    const claimId = 'checkin_' + operationDocId(uid, todayKey);
     const claimRef = firestore.collection('reward_claims').doc(claimId);
     const ledgerRef = firestore.collection('wallet_transactions').doc('daily_checkin_' + operationDocId(uid, todayKey));
     return firestore.runTransaction(async (tx) => {
@@ -831,7 +831,7 @@ export const claimNoxDailyCheckin = onCall(
       tx.update(walletRef, { balanceNxc: balance + amountNxc, totalEarnedNxc: earned + amountNxc, updatedAt: now });
       tx.update(profileRef, { xp: nextXp, level: nextLevel, updatedAt: now });
       tx.create(claimRef, { uid, category: 'checkin', claimKey: 'checkin_' + todayKey, amountNxc, xpAwarded, streakDay: Math.min(30, streakCount), note: 'هدية التطبيق اليومية · 50 عملة نوكس', createdAt: now });
-      tx.create(ledgerRef, { uid, type: 'game_reward', amountNxc, direction: 'credit', referenceId: claimId, idempotencyKey: 'daily_checkin:' + uid + ':' + todayKey, note: 'هدية التطبيق اليومية · 50 عملة نوكس', createdAt: now });
+      tx.create(ledgerRef, { uid, type: 'game_reward', amountNxc, direction: 'credit', referenceId: claimId, idempotencyKey: 'daily_checkin:' + operationDocId(uid, todayKey), note: 'هدية التطبيق اليومية · 50 عملة نوكس', createdAt: now });
       tx.set(stateRef, { uid, lastCheckinDateKey: todayKey, streakCount, updatedAt: now }, { merge: true });
       return {
         ok: true, category: 'checkin', claimKey: 'checkin_' + todayKey,

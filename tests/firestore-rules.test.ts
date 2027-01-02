@@ -324,6 +324,11 @@ test('clients cannot forge wallet operations, paid video unlocks, or marketplace
       totalSpentNxc: 0, earningsDiamonds: 0, withdrawnNxc: 0,
       updatedAt: new Date(),
     });
+    await setDoc(doc(adminDb, 'store_orders/locked-order'), {
+      buyerUid: 'buyer-user', merchantUid: 'merchant-user', productId: 'product-1',
+      quantity: 1, totalNxc: 10, paymentMethod: 'nxc', status: 'pending',
+      createdAt: new Date(), updatedAt: new Date(),
+    });
   });
   const db = env.authenticatedContext('buyer-user', {
     email: 'buyer@example.test', email_verified: true,
@@ -336,6 +341,7 @@ test('clients cannot forge wallet operations, paid video unlocks, or marketplace
     userId: 'buyer-user', videoId: 'paid-video', authorUid: 'creator-user',
     amountNxc: 10, createdAt: serverTimestamp(),
   }));
+  await assertFails(updateDoc(doc(db, 'store_orders/locked-order'), { status: 'delivered', updatedAt: serverTimestamp() }));
   await assertFails(setDoc(doc(db, 'store_orders/forged-order'), {
     buyerUid: 'buyer-user', merchantUid: 'merchant-user', productId: 'product-1',
     quantity: 1, totalNxc: 1, status: 'pending', createdAt: serverTimestamp(),

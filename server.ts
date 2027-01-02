@@ -3466,7 +3466,7 @@ app.get('/api/v1/nox/music/search', async (req: Request, res: Response) => {
 // ---------------------------------------------------------------------------
 // NOX KISS Room REST API (Bottle Spin + Arcade, 100 Rooms x 10 Players)
 // ---------------------------------------------------------------------------
-const FIREBASE_ADMIN_BOOTSTRAP_EMAIL = 'mhmn330025@gmail.com';
+const FIREBASE_ADMIN_BOOTSTRAP_EMAIL = process.env.FIREBASE_ADMIN_BOOTSTRAP_EMAIL?.trim().toLowerCase() || '';
 let cachedFirebaseCfg: { apiKey?: string; projectId?: string; firestoreDatabaseId?: string } | null = null;
 function getFirebaseAppletConfig() {
   if (cachedFirebaseCfg) return cachedFirebaseCfg;
@@ -3530,7 +3530,7 @@ async function verifyAdminRequest(req: Request): Promise<{ ok: boolean; uid?: st
   if (!fbCfg.projectId) return { ok: false };
   try {
     const claims = await verifyFirebaseIdToken(rawToken, fbCfg.projectId);
-    if (claims.email === FIREBASE_ADMIN_BOOTSTRAP_EMAIL && claims.email_verified === true) {
+    if (typeof claims.email === 'string' && FIREBASE_ADMIN_BOOTSTRAP_EMAIL !== '' && claims.email.toLowerCase() === FIREBASE_ADMIN_BOOTSTRAP_EMAIL && claims.email_verified === true) {
       return { ok: true, uid: claims.sub, displayName: typeof claims.name === 'string' ? claims.name : 'مدير NOX' };
     }
 
@@ -3624,7 +3624,7 @@ app.post('/api/v1/firebase/profile-fallback', async (req: Request, res: Response
   try {
     const claims = await verifyFirebaseIdToken(rawToken, fbCfg.projectId);
     const uid = claims.sub;
-    let isAdmin = claims.email === FIREBASE_ADMIN_BOOTSTRAP_EMAIL && claims.email_verified === true;
+    let isAdmin = typeof claims.email === 'string' && FIREBASE_ADMIN_BOOTSTRAP_EMAIL !== '' && claims.email.toLowerCase() === FIREBASE_ADMIN_BOOTSTRAP_EMAIL && claims.email_verified === true;
 
     const [pubRes, privRes, walletRes, adminRes] = await Promise.all([
       fetchFirestoreRestDoc(fbCfg.projectId, fbCfg.firestoreDatabaseId, `users_public/${encodeURIComponent(uid)}`, rawToken),

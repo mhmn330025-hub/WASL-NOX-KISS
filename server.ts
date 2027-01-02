@@ -4584,6 +4584,7 @@ wss.on('connection', (ws) => {
         ws.send(JSON.stringify({ event: 'kiss:error', error: 'الغرفة غير موجودة.' }));
         return;
       }
+      const registeredAcc = accountsByUid.get(meta.uid);
       // NOX KISS rooms are standard social rooms; no age gate applies.
       if (room.kickedUids.has(meta.uid)) {
         ws.send(JSON.stringify({ event: 'kiss:error', error: 'تم إخراجك من هذه الغرفة بواسطة المضيف.' }));
@@ -4610,7 +4611,7 @@ wss.on('connection', (ws) => {
       const gender: 'male' | 'female' =
         registeredAcc?.gender ?? (msg.gender === 'female' ? 'female' : 'male');
       const hiddenIdentity = Boolean(msg.hiddenIdentity);
-      const ageVerified18 = isAdultServer && Boolean(msg.ageVerified18);
+      const ageVerified18 = false; // Standard rooms do not collect or assert 18+ status.
       const avatarUrl =
         (typeof msg.avatarUrl === 'string' && msg.avatarUrl.trim() ? msg.avatarUrl.slice(0, 250000) : undefined) ||
         meta.avatarUrl ||

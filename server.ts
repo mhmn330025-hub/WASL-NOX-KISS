@@ -2085,6 +2085,29 @@ app.delete('/api/v1/stories/:id', async (req: Request, res: Response) => {
 });
 
 // ---------------------------------------------------------------------------
+// NOX RANDOM VIDEO — fail-closed until durable wallet debit + RTC signalling exist
+// ---------------------------------------------------------------------------
+app.post('/api/v1/random-video/search', async (req: Request, res: Response) => {
+  const userCheck = await verifyAnyUserRequest(req);
+  if (!userCheck.ok || !userCheck.uid) {
+    res.status(401).json({ error: 'يجب تسجيل الدخول قبل البحث.' });
+    return;
+  }
+  const preference = req.body?.preference;
+  const requestId = req.body?.requestId;
+  if (!['male', 'female'].includes(preference) || typeof requestId !== 'string' || requestId.length < 16 || requestId.length > 128) {
+    res.status(400).json({ error: 'بيانات البحث غير صالحة.' });
+    return;
+  }
+  // Do not charge or match users until a durable, idempotent server-side
+  // Firestore wallet transaction and production RTC signalling are available.
+  res.status(503).json({
+    code: 'RANDOM_VIDEO_NOT_READY',
+    error: 'المطابقة المدفوعة غير مفعّلة بعد. لم يتم خصم أي NXC من رصيدك.',
+  });
+});
+
+// ---------------------------------------------------------------------------
 // Idempotency Guard Endpoint for Financial Operations
 // ---------------------------------------------------------------------------
 app.post('/api/v1/wallet/idempotency-check', async (req: Request, res: Response) => {

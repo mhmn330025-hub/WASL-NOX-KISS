@@ -1105,7 +1105,7 @@ service cloud.firestore {
         && incoming().createdAt == request.time
         && (
           isAdmin() ||
-          (incoming().uid == request.auth.uid && incoming().type in ['welcome_bonus', 'gift_send']) ||
+          (incoming().uid == request.auth.uid && incoming().type == 'gift_send') ||
           (incoming().uid == request.auth.uid && incoming().type in ['vip_upgrade', 'frame_purchase', 'video_unlock', 'store_purchase']
             && get(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.balanceNxc - getAfter(/databases/$(database)/documents/wallets/$(request.auth.uid)).data.balanceNxc == incoming().amountNxc) ||
           (incoming().uid == request.auth.uid && incoming().type == 'game_reward'

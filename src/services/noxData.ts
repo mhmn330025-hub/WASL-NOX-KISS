@@ -86,6 +86,18 @@ import {
   getVipSpec,
 } from '../lib/noxProgression';
 
+function beginPendingIdempotentAction(scope: string, identity: string): { idempotencyKey: string; complete: () => void } {
+  const storageKey = `wasl_nox_pending:${scope}:${encodeURIComponent(identity).slice(0, 240)}`;
+  try {
+    const existing = localStorage.getItem(storageKey);
+    const idempotencyKey = existing || crypto.randomUUID();
+    if (!existing) localStorage.setItem(storageKey, idempotencyKey);
+    return { idempotencyKey, complete: () => localStorage.removeItem(storageKey) };
+  } catch {
+    return { idempotencyKey: crypto.randomUUID(), complete: () => undefined };
+  }
+}
+
 function toIso(val: unknown): string {
   if (val instanceof Timestamp) return val.toDate().toISOString();
   if (typeof val === 'string') return val;
@@ -2300,13 +2312,15 @@ export async function sendGiftAtomic(params: {
   token?: string;
 }): Promise<void> {
   if (params.authMode === 'local_api') throw new Error('إرسال الهدايا متاح بعد تسجيل الدخول بحساب Firebase فقط.');
+  const pending = beginPendingIdempotentAction('gift', [params.recipientUid, params.gift.id, params.liveSessionId || ''].join(':'));
   await sendGiftSecure({
     recipientUid: params.recipientUid,
     giftId: params.gift.id,
     contextLabel: params.contextLabel,
     ...(params.liveSessionId ? { liveSessionId: params.liveSessionId } : {}),
-    idempotencyKey: crypto.randomUUID(),
+    idempotencyKey: pending.idempotencyKey,
   });
+  pending.complete();
 }
 
 export async function submitOrangeCashRechargeRequest(params: {
@@ -2931,6 +2945,7 @@ export async function purchaseStoreProductAtomic(
   },
 ): Promise<{ order: NoxStoreOrder; balanceNxc?: number }> {
   if (session.authMode === 'local_api') throw new Error('شراء المتجر يتطلب حساب Firebase.');
+  const pending = beginPendingIdempotentAction('store_order', [input.product.id, input.quantity, input.recipientName, input.shippingPhone, input.shippingAddress, input.shippingCity, input.paymentMethod || 'nxc'].join(':'));
   const result = await purchaseNoxStoreProductSecure({
     productId: input.product.id,
     quantity: input.quantity,
@@ -2941,8 +2956,9 @@ export async function purchaseStoreProductAtomic(
     paymentMethod: input.paymentMethod === 'cash' ? 'cash' : 'nxc',
     ...(input.gpsLat !== undefined ? { gpsLat: input.gpsLat } : {}),
     ...(input.gpsLng !== undefined ? { gpsLng: input.gpsLng } : {}),
-    idempotencyKey: crypto.randomUUID(),
+    idempotencyKey: pending.idempotencyKey,
   });
+  pending.complete();
   return { order: result.order as unknown as NoxStoreOrder, balanceNxc: result.balanceNxc };
 }
 

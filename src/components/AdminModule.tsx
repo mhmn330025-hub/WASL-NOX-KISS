@@ -338,14 +338,19 @@ export function AdminModule({
 
   const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault();
+    const paymentNumber = orangeNumber.trim();
+    if (paymentNumber && !/^[0-9+()\s-]{8,20}$/.test(paymentNumber)) {
+      setBanner('رقم فودافون كاش غير صالح. أدخل رقمًا صحيحًا أو اتركه فارغًا لإيقاف الشحن مؤقتًا.');
+      return;
+    }
     await adminSaveSystemSettings(session.uid, session.email || 'admin@nox', {
-      orangeCashNumber: orangeNumber.trim(),
+      orangeCashNumber: paymentNumber,
       orangeCashInstructions: orangeInstructions.trim(),
       liveEnabled,
       gamesMaxRooms: Number(maxRooms),
       gamesMaxPlayersPerRoom: Number(maxPlayers),
     });
-    setBanner('تم تحديث إعدادات Orange Cash والمنصة بنجاح.');
+    setBanner(paymentNumber ? 'تم تحديث رقم فودافون كاش وإعدادات المنصة.' : 'تم حفظ الإعدادات وإيقاف استقبال طلبات الشحن حتى إضافة رقم فودافون كاش.');
     onRefreshCatalogs();
     loadAdminData();
   };
@@ -1374,12 +1379,11 @@ export function AdminModule({
       {/* Tab 4: Orange Cash & Platform Settings */}
       {tab === 'settings' && (
         <form onSubmit={handleSaveSettings} className="bg-[var(--nox-surface)] border border-[var(--nox-border)] rounded-2xl p-6 space-y-4 max-w-2xl shadow-sm">
-          <h2 className="text-sm font-bold text-[var(--nox-text)]">إعدادات Orange Cash والبث وغرف الزجاجة</h2>
+          <h2 className="text-sm font-bold text-[var(--nox-text)]">إعدادات فودافون كاش والبث وغرف الزجاجة</h2>
           <div>
-            <label className="block text-xs text-[var(--nox-muted)] mb-1">رقم Orange Cash للتحويلات</label>
+            <label className="block text-xs text-[var(--nox-muted)] mb-1">رقم Vodafone Cash للتحويلات (اتركه فارغًا لإيقاف الشحن)</label>
             <input
               type="text"
-              required
               value={orangeNumber}
               onChange={(e) => setOrangeNumber(e.target.value)}
               className="w-full bg-[var(--nox-bg)] border border-[var(--nox-border)] rounded-xl px-3.5 py-2.5 text-sm font-mono-num text-[var(--nox-text)] outline-none"

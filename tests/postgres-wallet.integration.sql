@@ -15,6 +15,23 @@ DECLARE
   v_request_two uuid;
   v_review jsonb;
 BEGIN
+  -- Payment destination is stored in Supabase and can be blank to disable manual top-ups.
+  v := public.nox_get_payment_settings();
+  IF v->>'method' <> 'vodafone_cash' OR COALESCE(v->>'destinationNumber','x') <> '' THEN
+    RAISE EXCEPTION 'payment settings should start disabled: %',v;
+  END IF;
+  v := public.nox_admin_set_payment_settings(
+    'ci-financial-admin','01012345678','تعليمات اختبار Vodafone Cash'
+  );
+  IF v->>'destinationNumber' <> '01012345678'
+     OR v->>'instructions' <> 'تعليمات اختبار Vodafone Cash' THEN
+    RAISE EXCEPTION 'payment settings update failed: %',v;
+  END IF;
+  v := public.nox_admin_set_payment_settings('ci-financial-admin','','');
+  IF COALESCE(v->>'destinationNumber','x') <> '' THEN
+    RAISE EXCEPTION 'blank destination did not disable top-ups: %',v;
+  END IF;
+
   -- Welcome grant is durable and idempotent.
   v := public.nox_ensure_welcome_wallet('ci-sender');
   IF v->>'granted' <> 'false' OR (v->>'balanceNxc')::bigint <> 100 THEN

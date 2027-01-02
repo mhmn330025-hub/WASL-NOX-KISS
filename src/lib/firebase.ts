@@ -1,4 +1,5 @@
 import { initializeApp, getApps, getApp } from 'firebase/app';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import {
   getAuth,
   GoogleAuthProvider,
@@ -38,6 +39,14 @@ try {
 export const db: Firestore = dbInstance;
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
+const functions = getFunctions(app, 'us-central1');
+const ensureWelcomeWalletCall = httpsCallable<void, { granted: boolean; amountNxc: number; status: string }>(functions, 'ensureWelcomeWallet');
+
+// Idempotent server-side provisioning: safe to call after registration and on later sign-ins.
+export async function ensureWelcomeWallet(): Promise<{ granted: boolean; amountNxc: number; status: string }> {
+  const result = await ensureWelcomeWalletCall();
+  return result.data;
+}
 
 // Email/password auth deliberately does not send an email-verification message.
 // Access to Firestore resources remains governed by the existing security rules.

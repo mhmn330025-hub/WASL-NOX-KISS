@@ -87,8 +87,9 @@ function cleanText(value: unknown, min: number, max: number): string {
   return result;
 }
 
-async function requireWalletAdmin(uid: string, token: { admin?: unknown }): Promise<void> {
-  if (token.admin === true) return;
+async function requireWalletAdmin(uid: string, token: unknown): Promise<void> {
+  const claims = token && typeof token === 'object' ? token as Record<string, unknown> : {};
+  if (claims.admin === true) return;
   const adminDoc = await firestore.collection('admins').doc(uid).get();
   if (!adminDoc.exists) throw new HttpsError('permission-denied', 'غير مصرح بمراجعة العمليات المالية.');
 }

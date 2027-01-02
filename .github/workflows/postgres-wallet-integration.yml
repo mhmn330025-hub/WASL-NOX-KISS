@@ -1,0 +1,62 @@
+name: PostgreSQL wallet integration
+on:
+  push:
+    branches:
+      - cleanup-demo-content
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: postgres-wallet-integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  postgres-wallet:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_DB: wasl_nox_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d wasl_nox_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: wasl_nox_test
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+      - name: Create isolated Supabase-compatible roles
+        run: |
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE anon NOLOGIN" || true
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE authenticated NOLOGIN" || true
+          psql -v ON_ERROR_STOP=1 -c "CREATE ROLE service_role NOLOGIN BYPASSRLS" || true
+      - name: Apply wallet migrations to disposable PostgreSQL
+        run: |
+          for migration in \
+            database/migrations/002_nox_core_supabase_wallet.sql \
+            database/migrations/003_nox_core_wallet_history.sql \
+            database/migrations/004_nox_atomic_gifts.sql \
+            database/migrations/005_nox_fifty_gifts.sql \
+            database/migrations/006_nox_core_recharge_workflow.sql; do
+            echo "Applying $migration"
+            psql -v ON_ERROR_STOP=1 -f "$migration"
+          done
+      - name: Test wallet, gift, recharge, and idempotency invariants
+        run: psql -v ON_ERROR_STOP=1 -f tests/postgres-wallet.integration.sql

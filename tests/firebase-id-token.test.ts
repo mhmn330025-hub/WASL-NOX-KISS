@@ -8,8 +8,8 @@ const NOW = 1_800_000_000_000;
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const publicPem = publicKey.export({ type: 'spki', format: 'pem' }).toString();
 
-function makeToken(overrides: Record<string, unknown> = {}): string {
-  const header = Buffer.from(JSON.stringify({ alg: 'RS256', kid: 'test-key', typ: 'JWT' })).toString('base64url');
+function makeToken(overrides: Record<string, unknown> = {}, kid = 'test-key'): string {
+  const header = Buffer.from(JSON.stringify({ alg: 'RS256', kid, typ: 'JWT' })).toString('base64url');
   const claims = Buffer.from(JSON.stringify({
     aud: PROJECT_ID,
     iss: `https://securetoken.google.com/${PROJECT_ID}`,
@@ -45,7 +45,9 @@ describe('Firebase ID token verification', () => {
   it('rejects invalid signatures', async () => {
     resetFirebaseCertificateCacheForTests();
     const token = makeToken();
-    const tampered = token.replace('new-user', 'bad-user');
+    const [header, payload, signature] = token.split('.');
+    const changedPayload = Buffer.from(JSON.stringify({ ...JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')), email: 'attacker@example.com' })).toString('base64url');
+    const tampered = `${header}.${changedPayload}.${signature}`;
     await assert.rejects(() => verifyFirebaseIdToken(tampered, PROJECT_ID, { fetcher: certFetcher(), nowMs: NOW }));
   });
 
@@ -62,8 +64,7 @@ describe('Firebase ID token verification', () => {
 
   it('rejects unknown signing keys', async () => {
     resetFirebaseCertificateCacheForTests();
-    const token = makeToken();
-    const unknownKid = token.replace('test-key', 'other-key');
+    const unknownKid = makeToken({}, 'other-key');
     await assert.rejects(() => verifyFirebaseIdToken(unknownKid, PROJECT_ID, { fetcher: certFetcher(), nowMs: NOW }));
   });
 });

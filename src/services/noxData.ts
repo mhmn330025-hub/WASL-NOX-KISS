@@ -2002,11 +2002,16 @@ export async function sendChatMessage(
     if (input.attachmentUrl) msgPayload.attachmentUrl = input.attachmentUrl;
     if (input.viewOnce) msgPayload.viewOnce = true;
 
-    const ref = await addDoc(collection(db, 'conversations', convId, 'messages'), msgPayload);
-    await updateDoc(doc(db, 'conversations', convId), {
+    // Commit the message and conversation preview together. This prevents a
+    // saved message from being reported as failed if the preview update fails.
+    const batch = writeBatch(db);
+    const ref = doc(collection(db, 'conversations', convId, 'messages'));
+    batch.set(ref, msgPayload);
+    batch.update(doc(db, 'conversations', convId), {
       lastMessage: (input.viewOnce ? '1️⃣ وسائط للعرض مرة واحدة' : safeContent).slice(0, 200),
       updatedAt: serverTimestamp(),
     });
+    await batch.commit();
     return {
       id: ref.id,
       senderUid: sender.uid,

@@ -3701,7 +3701,7 @@ export async function adminUpsertGift(
   _adminEmail: string,
   gift: NoxGiftItem,
 ): Promise<void> {
-  await setDoc(doc(db, 'gifts', gift.id), { ...gift, updatedAt: serverTimestamp() });
+  await setDoc(doc(db, 'gift_catalog', gift.id), { ...gift, updatedAt: serverTimestamp() });
 }
 
 export async function adminUpsertPackage(

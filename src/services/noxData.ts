@@ -224,7 +224,6 @@ export async function uploadMediaFile(
 export interface SyncedFirebaseAccount {
   profile: NoxUserPublic;
   privateSettings: NoxUserPrivate | null;
-  walletFallback?: NoxWallet | null;
   isAdmin: boolean;
   needsOnboarding: boolean;
   offlineFallback?: boolean;
@@ -302,15 +301,13 @@ export async function syncFirebaseUserToFirestore(
           needsOnboarding?: boolean;
           profile?: NoxUserPublic;
           privateSettings?: NoxUserPrivate | null;
-          wallet?: NoxWallet | null;
         };
         if (fallback.found && fallback.profile) {
           return {
             isAdmin: Boolean(fallback.isAdmin ?? isAdmin),
             needsOnboarding: Boolean(fallback.needsOnboarding),
             privateSettings: fallback.privateSettings ?? null,
-            walletFallback: fallback.wallet ?? null,
-            profile: fallback.profile,
+              profile: fallback.profile,
             offlineFallback: true,
           };
         }

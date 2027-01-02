@@ -9,6 +9,7 @@ import {
 import { doc, getDoc, serverTimestamp, setDoc, updateDoc } from 'firebase/firestore';
 
 const projectId = 'demo-wasl-nox-rules';
+const databaseId = 'ai-studio-e45d3248-ce58-4bc6-b3d5-ec1990111d39';
 let env: RulesTestEnvironment;
 
 before(async () => {
@@ -25,7 +26,7 @@ after(async () => {
 });
 
 test('unauthenticated clients cannot read user, private, wallet, or NOX ID documents', async () => {
-  const db = env.unauthenticatedContext().firestore();
+  const db = env.unauthenticatedContext().firestore(databaseId);
   for (const path of [
     'users_public/new-user',
     'users_private/new-user',
@@ -37,7 +38,7 @@ test('unauthenticated clients cannot read user, private, wallet, or NOX ID docum
 });
 
 test('unverified new users can create and access only their own basic profile and NOX ID', async () => {
-  const db = env.authenticatedContext('new-user', { email: 'new@example.test', email_verified: false }).firestore();
+  const db = env.authenticatedContext('new-user', { email: 'new@example.test', email_verified: false }).firestore(databaseId);
   const stamp = serverTimestamp();
   await setDoc(doc(db, 'users_public/new-user'), {
     uid: 'new-user', username: 'newuser', displayName: 'New User', bio: 'عضو جديد',
@@ -58,7 +59,7 @@ test('unverified new users can create and access only their own basic profile an
     uid: 'new-user', noxId: 'newuser123', createdAt: serverTimestamp(), updatedAt: serverTimestamp(),
   });
   assert.equal((await getDoc(doc(db, 'nox_ids/newuser123'))).exists(), true);
-  const otherDb = env.authenticatedContext('other-user', { email: 'other@example.test', email_verified: false }).firestore();
+  const otherDb = env.authenticatedContext('other-user', { email: 'other@example.test', email_verified: false }).firestore(databaseId);
   await assertFails(getDoc(doc(otherDb, 'users_public/new-user')));
   await assertFails(getDoc(doc(otherDb, 'users_private/new-user')));
   await assertFails(setDoc(doc(otherDb, 'users_private/new-user'), {
@@ -75,7 +76,7 @@ test('unverified users cannot write wallet transactions or reward claims', async
   const db = env.authenticatedContext('new-user', {
     email: 'new@example.test',
     email_verified: false,
-  }).firestore();
+  }).firestore(databaseId);
 
   await assertFails(setDoc(doc(db, 'wallet_transactions/tx-1'), {
     uid: 'new-user',
@@ -91,7 +92,7 @@ test('even verified clients cannot create wallets directly', async () => {
   const db = env.authenticatedContext('verified-user', {
     email: 'verified@example.test',
     email_verified: true,
-  }).firestore();
+  }).firestore(databaseId);
 
   await assertFails(setDoc(doc(db, 'wallets/verified-user'), {
     uid: 'verified-user',
@@ -106,7 +107,7 @@ test('even verified clients cannot create wallets directly', async () => {
 
 test('unverified authenticated members can read and send chat messages, but non-members cannot', async () => {
   await env.withSecurityRulesDisabled(async (context) => {
-    const adminDb = context.firestore();
+    const adminDb = context.firestore(databaseId);
     const now = new Date();
     await setDoc(doc(adminDb, 'conversations/conversation-1'), {
       type: 'direct',
@@ -142,7 +143,7 @@ test('unverified authenticated members can read and send chat messages, but non-
   const memberDb = env.authenticatedContext('new-user', {
     email: 'new@example.test',
     email_verified: false,
-  }).firestore();
+  }).firestore(databaseId);
 
   assert.equal((await getDoc(doc(memberDb, 'conversations/conversation-1'))).exists(), true);
   assert.equal((await getDoc(doc(memberDb, 'conversations/conversation-1/members/new-user'))).exists(), true);
@@ -170,7 +171,7 @@ test('unverified authenticated members can read and send chat messages, but non-
   const outsiderDb = env.authenticatedContext('outsider', {
     email: 'outsider@example.test',
     email_verified: false,
-  }).firestore();
+  }).firestore(databaseId);
   await assertFails(setDoc(doc(outsiderDb, 'conversations/conversation-1/members/outsider'), {
     userId: 'outsider',
     displayName: 'Outsider',
@@ -194,7 +195,7 @@ test('verified clients cannot self-issue the one-time welcome bonus ledger entry
   const db = env.authenticatedContext('verified-user', {
     email: 'verified@example.test',
     email_verified: true,
-  }).firestore();
+  }).firestore(databaseId);
 
   await assertFails(setDoc(doc(db, 'wallet_transactions/welcome-bonus-verified-user'), {
     uid: 'verified-user',
@@ -208,7 +209,7 @@ test('verified clients cannot self-issue the one-time welcome bonus ledger entry
 
 test('unverified authenticated users can read their own provisioned wallet and ledger', async () => {
   await env.withSecurityRulesDisabled(async (context) => {
-    const adminDb = context.firestore();
+    const adminDb = context.firestore(databaseId);
     await setDoc(doc(adminDb, 'wallets/new-user'), {
       uid: 'new-user', balanceNxc: 100, totalEarnedNxc: 100,
       totalSpentNxc: 0, earningsDiamonds: 0, withdrawnNxc: 0,
@@ -223,20 +224,20 @@ test('unverified authenticated users can read their own provisioned wallet and l
 
   const ownerDb = env.authenticatedContext('new-user', {
     email: 'new@example.test', email_verified: false,
-  }).firestore();
+  }).firestore(databaseId);
   assert.equal((await getDoc(doc(ownerDb, 'wallets/new-user'))).data()?.balanceNxc, 100);
   assert.equal((await getDoc(doc(ownerDb, 'wallet_transactions/welcome_bonus_new-user'))).data()?.amountNxc, 100);
 
   const otherDb = env.authenticatedContext('other-user', {
     email: 'other@example.test', email_verified: false,
-  }).firestore();
+  }).firestore(databaseId);
   await assertFails(getDoc(doc(otherDb, 'wallets/new-user')));
   await assertFails(getDoc(doc(otherDb, 'wallet_transactions/welcome_bonus_new-user')));
 });
 
 test('wallet balances and ledger entries are server-write-only, even for verified users', async () => {
   await env.withSecurityRulesDisabled(async (context) => {
-    await setDoc(doc(context.firestore(), 'wallets/verified-user'), {
+    await setDoc(doc(context.firestore(databaseId), 'wallets/verified-user'), {
       uid: 'verified-user', balanceNxc: 100, totalEarnedNxc: 100,
       totalSpentNxc: 0, earningsDiamonds: 0, withdrawnNxc: 0,
       updatedAt: new Date(),
@@ -244,7 +245,7 @@ test('wallet balances and ledger entries are server-write-only, even for verifie
   });
   const db = env.authenticatedContext('verified-user', {
     email: 'verified@example.test', email_verified: true,
-  }).firestore();
+  }).firestore(databaseId);
   await assertFails(updateDoc(doc(db, 'wallets/verified-user'), { balanceNxc: 999, updatedAt: serverTimestamp() }));
   await assertFails(setDoc(doc(db, 'wallet_transactions/fake-gift'), {
     uid: 'verified-user', type: 'gift_send', amountNxc: 1,

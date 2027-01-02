@@ -3041,165 +3041,20 @@ export async function purchaseStoreProductAtomic(
     gpsLng?: number;
   },
 ): Promise<{ order: NoxStoreOrder; balanceNxc?: number }> {
-  const quantity = Math.max(1, Math.min(50, Math.round(input.quantity)));
-  const paymentMethod = input.paymentMethod === 'cash' ? 'cash' : 'nxc';
-  if (session.authMode === 'local_api') {
-    const token = await getClientAuthToken(session.token);
-    const res = await fetch('/api/v1/store/orders', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify({
-        productId: input.product.id,
-        quantity,
-        recipientName: input.recipientName,
-        shippingPhone: input.shippingPhone,
-        shippingAddress: input.shippingAddress,
-        shippingCity: input.shippingCity,
-        paymentMethod,
-        ...(input.gpsLat !== undefined ? { gpsLat: input.gpsLat } : {}),
-        ...(input.gpsLng !== undefined ? { gpsLng: input.gpsLng } : {}),
-      }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'تعذر إتمام عملية الشراء.');
-    return { order: data.order, balanceNxc: data.balanceNxc };
-  }
-
-  return runTransaction(db, async (tx) => {
-    const productRef = doc(db, 'store_products', input.product.id);
-    const buyerWalletRef = doc(db, 'wallets', session.uid);
-    const merchantUid = input.product.merchantUid;
-    const merchantWalletRef = doc(db, 'wallets', merchantUid);
-    const merchantRef = doc(db, 'store_merchants', merchantUid);
-
-    const [productSnap, buyerWalletSnap, merchantWalletSnap, merchantSnap] = await Promise.all([
-      tx.get(productRef),
-      tx.get(buyerWalletRef),
-      merchantUid !== session.uid ? tx.get(merchantWalletRef) : Promise.resolve(null),
-      tx.get(merchantRef),
-    ]);
-
-    if (!productSnap.exists()) {
-      throw new Error('المنتج غير متوفر بعد الآن.');
-    }
-    const prodData = productSnap.data();
-    const curStock = Number(prodData.stock || 0);
-    if (curStock < quantity) {
-      throw new Error(`الكمية المتوفرة حالياً ${curStock} فقط.`);
-    }
-    const unitPrice = Number(prodData.priceNxc || input.product.priceNxc);
-    const totalNxc = unitPrice * quantity;
-    let nextBuyerBal = session.profile.xp || 100;
-
-    if (paymentMethod === 'nxc') {
-      if (!buyerWalletSnap.exists()) {
-        throw new Error('لم يتم تهيئة محفظتك بعد.');
-      }
-      const buyerBal = Number(buyerWalletSnap.data().balanceNxc || 0);
-      if (buyerBal < totalNxc) {
-        throw new Error(`رصيدك الحالي (${buyerBal} NXC) غير كافٍ — المطلوب ${totalNxc} NXC.`);
-      }
-      nextBuyerBal = buyerBal - totalNxc;
-      tx.update(buyerWalletRef, {
-        balanceNxc: nextBuyerBal,
-        totalSpentNxc: Number(buyerWalletSnap.data().totalSpentNxc || 0) + totalNxc,
-        updatedAt: serverTimestamp(),
-      });
-
-      if (merchantUid !== session.uid && merchantWalletSnap && merchantWalletSnap.exists()) {
-        tx.update(merchantWalletRef, {
-          balanceNxc: Number(merchantWalletSnap.data().balanceNxc || 0) + totalNxc,
-          totalEarnedNxc: Number(merchantWalletSnap.data().totalEarnedNxc || 0) + totalNxc,
-          updatedAt: serverTimestamp(),
-        });
-      }
-    } else {
-      if (buyerWalletSnap.exists()) {
-        nextBuyerBal = Number(buyerWalletSnap.data().balanceNxc || 0);
-      }
-    }
-
-    tx.update(productRef, {
-      stock: curStock - quantity,
-      salesCount: Number(prodData.salesCount || 0) + quantity,
-      updatedAt: serverTimestamp(),
-    });
-
-    if (merchantSnap.exists()) {
-      tx.update(merchantRef, {
-        salesCount: Number(merchantSnap.data().salesCount || 0) + quantity,
-        updatedAt: serverTimestamp(),
-      });
-    }
-
-    const orderRef = doc(collection(db, 'store_orders'));
-    const orderPayload = {
-      buyerUid: session.uid,
-      buyerName: session.profile.displayName,
-      buyerUsername: session.profile.username,
-      merchantUid,
-      merchantStoreName: String(prodData.merchantStoreName || input.product.merchantStoreName),
-      productId: input.product.id,
-      productTitle: String(prodData.title || input.product.title).slice(0, 140),
-      productImageUrl: String(prodData.imageUrl || input.product.imageUrl).slice(0, 500),
-      quantity,
-      unitPriceNxc: unitPrice,
-      totalNxc,
-      recipientName: input.recipientName.trim().slice(0, 80),
-      shippingPhone: input.shippingPhone.trim().slice(0, 30),
-      shippingAddress: input.shippingAddress.trim().slice(0, 300),
-      shippingCity: input.shippingCity.trim().slice(0, 80),
-      paymentMethod: paymentMethod as ('nxc' | 'cash'),
-      ...(input.gpsLat !== undefined ? { gpsLat: input.gpsLat } : {}),
-      ...(input.gpsLng !== undefined ? { gpsLng: input.gpsLng } : {}),
-      status: 'pending' as NoxStoreOrderStatus,
-      trackingNote: paymentMethod === 'cash' ? 'الدفع كاش عند الاستلام (Cash on Delivery)' : 'تم تأكيد الطلب والدفع بعملة نوكس (NXC)',
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
-    tx.set(orderRef, orderPayload);
-
-    if (paymentMethod === 'nxc') {
-      tx.set(doc(collection(db, 'wallet_transactions')), {
-        uid: session.uid,
-        counterpartyUid: merchantUid,
-        type: 'store_purchase',
-        amountNxc: totalNxc,
-        direction: 'debit',
-        referenceId: orderRef.id,
-        idempotencyKey: `store_buy_${session.uid}_${orderRef.id}`,
-        note: `شراء من متجر نوكس: ${input.product.title} ×${quantity}`.slice(0, 200),
-        createdAt: serverTimestamp(),
-      });
-
-      if (merchantUid !== session.uid) {
-        tx.set(doc(collection(db, 'wallet_transactions')), {
-          uid: merchantUid,
-          counterpartyUid: session.uid,
-          type: 'store_sale',
-          amountNxc: totalNxc,
-          direction: 'credit',
-          referenceId: orderRef.id,
-          idempotencyKey: `store_sell_${merchantUid}_${orderRef.id}`,
-          note: `مبيعات متجر نوكس: ${input.product.title} ×${quantity}`.slice(0, 200),
-          createdAt: serverTimestamp(),
-        });
-      }
-    }
-
-    return {
-      order: {
-        id: orderRef.id,
-        ...orderPayload,
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      },
-      balanceNxc: nextBuyerBal,
-    };
+  if (session.authMode === 'local_api') throw new Error('شراء المتجر يتطلب حساب Firebase.');
+  const result = await purchaseNoxStoreProductSecure({
+    productId: input.product.id,
+    quantity: input.quantity,
+    recipientName: input.recipientName,
+    shippingPhone: input.shippingPhone,
+    shippingAddress: input.shippingAddress,
+    shippingCity: input.shippingCity,
+    paymentMethod: input.paymentMethod === 'cash' ? 'cash' : 'nxc',
+    ...(input.gpsLat !== undefined ? { gpsLat: input.gpsLat } : {}),
+    ...(input.gpsLng !== undefined ? { gpsLng: input.gpsLng } : {}),
+    idempotencyKey: crypto.randomUUID(),
   });
+  return { order: result.order as unknown as NoxStoreOrder, balanceNxc: result.balanceNxc };
 }
 
 export async function fetchMyStoreOrders(session: NoxSessionUser): Promise<NoxStoreOrder[]> {

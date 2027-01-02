@@ -118,3 +118,9 @@ A first authentication-hardening slice has now been committed on `cleanup-demo-c
 - Added focused tests for valid unverified-email tokens, signature tampering, wrong audience/issuer, expiry, and unknown signing keys.
 
 **Not yet complete:** no Firebase Admin SDK or trusted Firestore Admin transaction adapter has been added. No wallet mutation has been moved server-side, no client financial mutation has been enabled or newly authorized, no Firestore rules or balances were changed, and no production deployment was made. The in-memory session/idempotency and financial mutation risks remain open. The repository's `branch-checks.yml` runs typecheck, production build, and the test suite on branch pushes; wait for its run against the final commit before treating these changes as validated.
+
+### Pure wallet arithmetic foundation (2027-01-02)
+
+Added `server/wallet/walletMath.ts` with a side-effect-free NXC balance transition primitive. It accepts only non-negative safe-integer balances and positive safe-integer amounts, returns an explicit signed delta, rejects overdrafts, and rejects numeric overflow. Focused unit tests cover debit, credit, invalid amounts, invalid balances, and overflow.
+
+This is a domain primitive only: it is not wired to routes or Firestore, does not authorize users, does not choose prices, does not write an immutable ledger, and does not provide durable idempotency or concurrency protection. No financial feature is enabled by this change.

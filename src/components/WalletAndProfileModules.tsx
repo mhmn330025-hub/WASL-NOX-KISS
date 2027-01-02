@@ -400,7 +400,7 @@ export function WalletModule({
             <form onSubmit={handleSubmitRecharge} className="space-y-3">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs text-[var(--nox-muted)] mb-1">كمية NXC المطلوبة</label>
+                  <label className="block text-xs text-[var(--nox-muted)] mb-1">رصيد الباقة ومكافأتها</label>
                   <input
                     type="number"
                     min={10}
@@ -422,6 +422,9 @@ export function WalletModule({
                   />
                 </div>
               </div>
+              <p className="text-[11px] leading-5 text-[var(--nox-muted)]">
+                مكافأة أول شحن تساوي قيمة NXC الأساسية للباقة، وتُضاف مرة واحدة فقط بعد موافقة الإدارة على التحويل. لا تدخل ضمن الرقم المعروض قبل الموافقة.
+              </p>
 
               <div>
                 <label className="block text-xs text-[var(--nox-muted)] mb-1">رقم الهاتف المحوّل منه</label>

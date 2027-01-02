@@ -45,7 +45,8 @@ service cloud.firestore {
       // Use a server-assigned custom claim or a server-managed admins document only.
       return isSignedIn() && (
         request.auth.token.admin == true ||
-        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        (exists(/databases/$(database)/documents/admins/$(request.auth.uid)) &&
+          get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.active == true)
       );
     }
 

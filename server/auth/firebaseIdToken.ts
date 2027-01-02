@@ -41,7 +41,7 @@ async function getSigningCertificates(fetcher: FetchLike, now: number, forceRefr
     throw new Error('Firebase signing certificates invalid');
   }
   const cacheControl = response.headers.get('cache-control') || '';
-  const maxAge = Number(cacheControl.match(/max-age=(\\d+)/i)?.[1] || 300);
+  const maxAge = Number(cacheControl.match(/max-age=(\d+)/i)?.[1] || 300);
   cachedCertificates = body;
   certificatesExpireAt = now + Math.max(60, Math.min(maxAge, 3600)) * 1000;
   return body;

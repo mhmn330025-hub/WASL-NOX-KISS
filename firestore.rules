@@ -27,8 +27,9 @@ service cloud.firestore {
       return request.auth != null;
     }
 
+    // Email verification is intentionally not required for WASL NOX accounts.
     function isVerifiedUser() {
-      return isSignedIn() && request.auth.token.email_verified == true;
+      return isSignedIn();
     }
 
     function isSelf(userId) {
@@ -1147,10 +1148,8 @@ service cloud.firestore {
     match /recharge_requests/{reqId} {
       allow get: if isValidId(reqId) && isVerifiedUser() && (existing().uid == request.auth.uid || isAdmin());
       allow list: if isVerifiedUser() && (resource.data.uid == request.auth.uid || isAdmin());
-      allow create: if isValidId(reqId) && isVerifiedUser() && isValidRechargeRequest(incoming())
-        && incoming().uid == request.auth.uid
-        && incoming().status == 'pending'
-        && incoming().createdAt == request.time;
+      // Recharge submissions and reviews are validated and written by trusted callable functions only.
+      allow create: if false;
       // Approval/rejection and any resulting credit must be performed atomically by trusted server code.
       allow update, delete: if false;
     }

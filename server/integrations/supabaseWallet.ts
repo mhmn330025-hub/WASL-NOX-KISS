@@ -246,6 +246,7 @@ export async function sendNoxGift(
 
 export interface NoxGiftCatalogItem {
   id: string;
+  name: string;
   priceNxc: number;
   xpValue: number;
   iconKey: string;
@@ -264,6 +265,7 @@ export async function getNoxGiftCatalog(
     if (!row || typeof row !== 'object') throw new Error('Supabase returned an invalid gift catalog item');
     const value = row as Record<string, unknown>;
     if (typeof value.id !== 'string' || value.id.length < 1 || value.id.length > 64 ||
+        typeof value.name !== 'string' || value.name.trim().length < 1 || value.name.length > 80 ||
         !Number.isSafeInteger(value.priceNxc) || (value.priceNxc as number) <= 0 ||
         !Number.isSafeInteger(value.xpValue) || (value.xpValue as number) < 0 ||
         typeof value.iconKey !== 'string' || typeof value.effectStyle !== 'string' ||
@@ -271,7 +273,7 @@ export async function getNoxGiftCatalog(
       throw new Error('Supabase returned an invalid gift catalog item');
     }
     return {
-      id: value.id, priceNxc: value.priceNxc as number,
+      id: value.id, name: value.name, priceNxc: value.priceNxc as number,
       xpValue: value.xpValue as number, iconKey: value.iconKey,
       effectStyle: value.effectStyle, active: true, updatedAt: value.updatedAt,
     };

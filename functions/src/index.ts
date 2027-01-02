@@ -379,3 +379,210 @@ export const reviewCreatorPayout = onCall(
     });
   },
 );
+
+
+// Server-owned social and profile purchases. Client-provided prices are never trusted.
+const FRAME_PRICES: Record<string, number> = {
+  royal_gold: 0, neon_rose: 0, sapphire_crown: 0, vip_crystal: 0,
+  emerald_crown: 120, phoenix_flame: 280, aurora_halo: 450,
+  sugo_imperial: 750, diamond_halo: 1200, celestial_nova: 2000,
+};
+const FRAME_MIN_LEVEL: Record<string, number> = {
+  royal_gold: 1, neon_rose: 1, sapphire_crown: 1, vip_crystal: 1,
+  emerald_crown: 5, phoenix_flame: 12, aurora_halo: 20,
+  sugo_imperial: 30, diamond_halo: 45, celestial_nova: 60,
+};
+const FRAME_MIN_VIP: Record<string, number> = {
+  royal_gold: 0, neon_rose: 0, sapphire_crown: 0, vip_crystal: 0,
+  emerald_crown: 1, phoenix_flame: 2, aurora_halo: 3,
+  sugo_imperial: 4, diamond_halo: 5, celestial_nova: 7,
+};
+const VIP_PRICES: Record<number, number> = { 1: 150, 2: 400, 3: 900, 4: 1800, 5: 3500, 6: 6500, 7: 12000 };
+const FREE_FRAMES = ['royal_gold', 'neon_rose', 'sapphire_crown', 'vip_crystal'];
+
+function safeWalletAmount(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw new HttpsError('failed-precondition', 'بيانات المحفظة غير صالحة.');
+  }
+  return value;
+}
+
+function operationDocId(uid: string, key: string): string {
+  return createHash('sha256').update(uid + ':' + key).digest('hex');
+}
+
+export const sendNoxGift = onCall(
+  { region: 'us-central1', maxInstances: 20 },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
+    const recipientUid = cleanText(request.data?.recipientUid, 1, 128);
+    const giftId = cleanText(request.data?.giftId, 1, 128);
+    const idempotencyKey = cleanText(request.data?.idempotencyKey, 8, 128);
+    const contextLabel = cleanText(request.data?.contextLabel || 'social', 1, 80);
+    const liveSessionId = typeof request.data?.liveSessionId === 'string' ? request.data.liveSessionId.trim().slice(0, 128) : '';
+    if (recipientUid === uid) throw new HttpsError('invalid-argument', 'لا يمكنك إرسال هدية لنفسك.');
+    const senderWalletRef = firestore.collection('wallets').doc(uid);
+    const recipientWalletRef = firestore.collection('wallets').doc(recipientUid);
+    const senderProfileRef = firestore.collection('users_public').doc(uid);
+    const recipientProfileRef = firestore.collection('users_public').doc(recipientUid);
+    const giftRef = firestore.collection('gift_catalog').doc(giftId);
+    const opRef = firestore.collection('wallet_operations').doc(operationDocId(uid, idempotencyKey));
+    const debitRef = firestore.collection('wallet_transactions').doc(operationDocId(uid, idempotencyKey) + '_debit');
+    const creditRef = firestore.collection('wallet_transactions').doc(operationDocId(uid, idempotencyKey) + '_credit');
+    const notificationRef = firestore.collection('notifications').doc(operationDocId(uid, idempotencyKey) + '_notice');
+    const liveRef = liveSessionId ? firestore.collection('live_sessions').doc(liveSessionId) : null;
+    return firestore.runTransaction(async (tx) => {
+      const [op, gift, senderWallet, recipientWallet, senderProfile, recipientProfile, live] = await Promise.all([
+        tx.get(opRef), tx.get(giftRef), tx.get(senderWalletRef), tx.get(recipientWalletRef),
+        tx.get(senderProfileRef), tx.get(recipientProfileRef), liveRef ? tx.get(liveRef) : Promise.resolve(null),
+      ]);
+      if (op.exists) return { status: 'already_sent', duplicate: true };
+      if (!gift.exists || gift.data()?.active !== true) throw new HttpsError('not-found', 'الهدية غير متاحة.');
+      if (!senderWallet.exists || !recipientWallet.exists || !senderProfile.exists || !recipientProfile.exists) {
+        throw new HttpsError('failed-precondition', 'محفظة أحد الحسابين غير مهيأة.');
+      }
+      if (recipientProfile.data()?.isBanned === true || senderProfile.data()?.isBanned === true) {
+        throw new HttpsError('permission-denied', 'لا يمكن تنفيذ الهدية لهذا الحساب.');
+      }
+      if (liveRef && !live?.exists) throw new HttpsError('not-found', 'جلسة البث غير موجودة.');
+      const giftData = gift.data()!;
+      const price = safeWalletAmount(giftData.priceNxc);
+      if (price <= 0) throw new HttpsError('failed-precondition', 'سعر الهدية غير صالح.');
+      const sender = senderWallet.data()!;
+      const recipient = recipientWallet.data()!;
+      const balance = safeWalletAmount(sender.balanceNxc);
+      const spent = safeWalletAmount(sender.totalSpentNxc);
+      const recipientBalance = safeWalletAmount(recipient.balanceNxc);
+      const recipientEarned = safeWalletAmount(recipient.totalEarnedNxc);
+      const diamonds = safeWalletAmount(recipient.earningsDiamonds || 0);
+      if (balance < price) throw new HttpsError('failed-precondition', 'رصيد NXC غير كافٍ.');
+      const nextBalance = recipientBalance + price;
+      const nextEarned = recipientEarned + price;
+      const nextDiamonds = diamonds + price * 10;
+      if (![nextBalance, nextEarned, nextDiamonds, spent + price].every(Number.isSafeInteger)) {
+        throw new HttpsError('failed-precondition', 'تجاوزت العملية الحد الآمن للأرصدة.');
+      }
+      const now = FieldValue.serverTimestamp();
+      tx.update(senderWalletRef, { balanceNxc: balance - price, totalSpentNxc: spent + price, updatedAt: now });
+      tx.update(recipientWalletRef, { balanceNxc: nextBalance, totalEarnedNxc: nextEarned, earningsDiamonds: nextDiamonds, updatedAt: now });
+      const senderData = senderProfile.data()!;
+      const recipientData = recipientProfile.data()!;
+      tx.update(senderProfileRef, { giftsSentCount: safeWalletAmount(senderData.giftsSentCount || 0) + 1, supporterXp: safeWalletAmount(senderData.supporterXp || 0) + price * 2, updatedAt: now });
+      tx.update(recipientProfileRef, { giftsReceivedCount: safeWalletAmount(recipientData.giftsReceivedCount || 0) + 1, charmXp: safeWalletAmount(recipientData.charmXp || 0) + price * 3, updatedAt: now });
+      tx.create(debitRef, { uid, counterpartyUid: recipientUid, type: 'gift_send', amountNxc: price, direction: 'debit', referenceId: liveSessionId || recipientUid, idempotencyKey: idempotencyKey + ':debit', note: 'إرسال هدية ' + String(giftData.name || giftId).slice(0, 80), createdAt: now });
+      tx.create(creditRef, { uid: recipientUid, counterpartyUid: uid, type: 'gift_receive', amountNxc: price, direction: 'credit', referenceId: liveSessionId || uid, idempotencyKey: idempotencyKey + ':credit', note: 'استلام هدية ' + String(giftData.name || giftId).slice(0, 80), createdAt: now });
+      if (liveRef) tx.update(liveRef, { totalGiftsNxc: FieldValue.increment(price) });
+      tx.create(opRef, { uid, type: 'gift', recipientUid, giftId, amountNxc: price, createdAt: now });
+      tx.create(notificationRef, { recipientUid, actorUid: uid, actorName: String(senderData.displayName || '').slice(0, 80), type: 'gift', title: 'وصلتك هدية ' + String(giftData.name || giftId).slice(0, 80), body: 'أرسل لك أحد الأعضاء هدية بقيمة ' + price + ' NXC.', targetModule: liveSessionId ? 'live' : 'wallet', targetId: liveSessionId || uid, read: false, createdAt: now });
+      return { status: 'sent', duplicate: false, amountNxc: price };
+    });
+  },
+);
+
+export const purchaseNoxFrame = onCall(
+  { region: 'us-central1', maxInstances: 20 },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
+    const frameId = cleanText(request.data?.frameId, 1, 64);
+    if (!(frameId in FRAME_PRICES)) throw new HttpsError('invalid-argument', 'الإطار غير معروف.');
+    const profileRef = firestore.collection('users_public').doc(uid);
+    const walletRef = firestore.collection('wallets').doc(uid);
+    const key = 'frame:' + frameId;
+    const opRef = firestore.collection('wallet_operations').doc(operationDocId(uid, key));
+    const ledgerRef = firestore.collection('wallet_transactions').doc(operationDocId(uid, key));
+    return firestore.runTransaction(async (tx) => {
+      const [profile, wallet, op] = await Promise.all([tx.get(profileRef), tx.get(walletRef), tx.get(opRef)]);
+      if (!profile.exists || !wallet.exists) throw new HttpsError('failed-precondition', 'الحساب أو المحفظة غير مهيأة.');
+      const data = profile.data()!;
+      const owned = Array.isArray(data.ownedFrames) ? data.ownedFrames.filter((x): x is string => typeof x === 'string') : [];
+      if (owned.includes(frameId)) return { status: 'already_owned', duplicate: true, ownedFrames: owned, activeFrame: data.activeFrame || 'royal_gold' };
+      const price = FRAME_PRICES[frameId];
+      if (price === 0) throw new HttpsError('failed-precondition', 'هذا الإطار مجاني ويمكن تفعيله مباشرة.');
+      if (op.exists) throw new HttpsError('already-exists', 'تم تسجيل شراء الإطار مسبقاً.');
+      const level = safeWalletAmount(data.level || 1);
+      const vip = safeWalletAmount(data.vipTier || 0);
+      if (level < FRAME_MIN_LEVEL[frameId] && vip < FRAME_MIN_VIP[frameId]) {
+        throw new HttpsError('failed-precondition', 'مستوى الحساب أو رتبة VIP لا تسمح بشراء هذا الإطار.');
+      }
+      const walletData = wallet.data()!;
+      const balance = safeWalletAmount(walletData.balanceNxc);
+      const spent = safeWalletAmount(walletData.totalSpentNxc);
+      if (balance < price) throw new HttpsError('failed-precondition', 'رصيد NXC غير كافٍ.');
+      const now = FieldValue.serverTimestamp();
+      const nextOwned = [...owned, frameId];
+      tx.update(walletRef, { balanceNxc: balance - price, totalSpentNxc: spent + price, updatedAt: now });
+      tx.update(profileRef, { ownedFrames: nextOwned, updatedAt: now });
+      tx.create(ledgerRef, { uid, type: 'frame_purchase', amountNxc: price, direction: 'debit', referenceId: frameId, idempotencyKey: key, note: 'شراء إطار ' + frameId, createdAt: now });
+      tx.create(opRef, { uid, type: 'frame_purchase', frameId, amountNxc: price, createdAt: now });
+      return { status: 'purchased', duplicate: false, ownedFrames: nextOwned, activeFrame: data.activeFrame || 'royal_gold' };
+    });
+  },
+);
+
+export const equipNoxFrame = onCall(
+  { region: 'us-central1', maxInstances: 20 },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
+    const frameId = cleanText(request.data?.frameId, 1, 64);
+    if (!(frameId in FRAME_PRICES)) throw new HttpsError('invalid-argument', 'الإطار غير معروف.');
+    const profileRef = firestore.collection('users_public').doc(uid);
+    return firestore.runTransaction(async (tx) => {
+      const profile = await tx.get(profileRef);
+      if (!profile.exists) throw new HttpsError('not-found', 'الملف الشخصي غير موجود.');
+      const data = profile.data()!;
+      const owned = Array.isArray(data.ownedFrames) ? data.ownedFrames : [];
+      const level = safeWalletAmount(data.level || 1);
+      const vip = safeWalletAmount(data.vipTier || 0);
+      if (!owned.includes(frameId) && level < FRAME_MIN_LEVEL[frameId] && vip < FRAME_MIN_VIP[frameId]) {
+        throw new HttpsError('permission-denied', 'هذا الإطار غير مفتوح لحسابك.');
+      }
+      tx.update(profileRef, { activeFrame: frameId, updatedAt: FieldValue.serverTimestamp() });
+      return { activeFrame: frameId };
+    });
+  },
+);
+
+export const upgradeNoxVip = onCall(
+  { region: 'us-central1', maxInstances: 20 },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
+    const targetTier = Number(request.data?.tier);
+    if (!Number.isInteger(targetTier) || !(targetTier in VIP_PRICES)) throw new HttpsError('invalid-argument', 'رتبة VIP غير صحيحة.');
+    const profileRef = firestore.collection('users_public').doc(uid);
+    const walletRef = firestore.collection('wallets').doc(uid);
+    const key = 'vip:' + targetTier;
+    const opRef = firestore.collection('wallet_operations').doc(operationDocId(uid, key));
+    const ledgerRef = firestore.collection('wallet_transactions').doc(operationDocId(uid, key));
+    return firestore.runTransaction(async (tx) => {
+      const [profile, wallet, op] = await Promise.all([tx.get(profileRef), tx.get(walletRef), tx.get(opRef)]);
+      if (!profile.exists || !wallet.exists) throw new HttpsError('failed-precondition', 'الحساب أو المحفظة غير مهيأة.');
+      const data = profile.data()!;
+      const currentTier = safeWalletAmount(data.vipTier || 0);
+      if (targetTier <= currentTier) throw new HttpsError('failed-precondition', 'يجب اختيار رتبة أعلى من رتبتك الحالية.');
+      if (targetTier !== currentTier + 1) throw new HttpsError('failed-precondition', 'يجب ترقية رتب VIP بالتتابع.');
+      if (op.exists) throw new HttpsError('already-exists', 'تم تسجيل هذه الترقية مسبقاً.');
+      const walletData = wallet.data()!;
+      const balance = safeWalletAmount(walletData.balanceNxc);
+      const spent = safeWalletAmount(walletData.totalSpentNxc);
+      const price = VIP_PRICES[targetTier];
+      if (balance < price) throw new HttpsError('failed-precondition', 'رصيد NXC غير كافٍ.');
+      const nowDate = new Date();
+      const existingExpiry = data.vipExpiresAt?.toDate ? data.vipExpiresAt.toDate() as Date : null;
+      const base = existingExpiry && existingExpiry.getTime() > nowDate.getTime() ? existingExpiry : nowDate;
+      const expiry = new Date(base.getTime() + 30 * 24 * 60 * 60 * 1000);
+      const now = FieldValue.serverTimestamp();
+      const owned = Array.isArray(data.ownedFrames) ? data.ownedFrames.filter((x): x is string => typeof x === 'string') : [];
+      const unlockedFrame = ['emerald_crown','phoenix_flame','aurora_halo','sugo_imperial','diamond_halo','diamond_halo','celestial_nova'][targetTier - 1];
+      const nextOwned = Array.from(new Set([...owned, unlockedFrame]));
+      tx.update(walletRef, { balanceNxc: balance - price, totalSpentNxc: spent + price, updatedAt: now });
+      tx.update(profileRef, { vipTier: targetTier, vipExpiresAt: expiry, ownedFrames: nextOwned, updatedAt: now });
+      tx.create(ledgerRef, { uid, type: 'vip_upgrade', amountNxc: price, direction: 'debit', referenceId: String(targetTier), idempotencyKey: key, note: 'ترقية VIP إلى المستوى ' + targetTier, createdAt: now });
+      tx.create(opRef, { uid, type: 'vip_upgrade', tier: targetTier, amountNxc: price, createdAt: now });
+      return { status: 'upgraded', vipTier: targetTier, ownedFrames: nextOwned, activeFrame: data.activeFrame || 'royal_gold' };
+    });
+  },
+);

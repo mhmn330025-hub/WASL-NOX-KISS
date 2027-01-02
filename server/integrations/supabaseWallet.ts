@@ -1,0 +1,117 @@
+/**
+ * Server-only Supabase wallet adapter.
+ * Callers must pass a Firebase UID obtained from a cryptographically verified ID token.
+ * Never import this module into browser code or expose the service-role key.
+ */
+export interface SupabaseWalletConfig {
+  url: string;
+  serviceRoleKey: string;
+}
+
+export interface SupabaseWalletFetchOptions {
+  fetcher?: typeof fetch;
+}
+
+export interface NoxWalletSnapshot {
+  balanceNxc: number;
+  totalEarnedNxc: number;
+  totalSpentNxc: number;
+  updatedAt: string;
+}
+
+function readConfig(env: Record<string, string | undefined> = process.env): SupabaseWalletConfig {
+  const url = (env.SUPABASE_URL || '').trim().replace(/\/$/, '');
+  const serviceRoleKey = (env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
+  if (!url || !serviceRoleKey) {
+    throw new Error('Supabase wallet is not configured');
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    throw new Error('Supabase URL is invalid');
+  }
+  if (parsed.protocol !== 'https:' && parsed.hostname !== 'localhost' && parsed.hostname !== '127.0.0.1') {
+    throw new Error('Supabase wallet requires HTTPS');
+  }
+  return { url, serviceRoleKey };
+}
+
+async function callRpc<T>(
+  name: string,
+  args: Record<string, unknown>,
+  env: Record<string, string | undefined> = process.env,
+  options: SupabaseWalletFetchOptions = {},
+): Promise<T> {
+  const config = readConfig(env);
+  const fetcher = options.fetcher ?? fetch;
+  const response = await fetcher(`${config.url}/rest/v1/rpc/${name}`, {
+    method: 'POST',
+    headers: {
+      apikey: config.serviceRoleKey,
+      Authorization: `Bearer ${config.serviceRoleKey}`,
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+    },
+    body: JSON.stringify(args),
+  });
+  if (!response.ok) {
+    // Do not include provider response bodies: they may contain SQL or account details.
+    throw new Error(`Supabase wallet operation failed (${response.status})`);
+  }
+  return await response.json() as T;
+}
+
+function validateUid(firebaseUid: string): void {
+  if (typeof firebaseUid !== 'string' || firebaseUid.length < 1 || firebaseUid.length > 128) {
+    throw new Error('Verified Firebase UID is invalid');
+  }
+}
+
+export async function ensureNoxWelcomeWallet(
+  verifiedFirebaseUid: string,
+  env: Record<string, string | undefined> = process.env,
+  options: SupabaseWalletFetchOptions = {},
+): Promise<{ granted: boolean; status: 'granted' | 'already_granted'; amountNxc: number; balanceNxc: number }> {
+  validateUid(verifiedFirebaseUid);
+  const result = await callRpc<unknown>(
+    'nox_ensure_welcome_wallet',
+    { p_firebase_uid: verifiedFirebaseUid },
+    env,
+    options,
+  );
+  if (!result || typeof result !== 'object') throw new Error('Supabase returned an invalid welcome-grant response');
+  const value = result as Record<string, unknown>;
+  if (typeof value.granted !== 'boolean' ||
+      !['granted', 'already_granted'].includes(String(value.status)) ||
+      value.amountNxc !== 100 ||
+      !Number.isSafeInteger(value.balanceNxc) ||
+      (value.balanceNxc as number) < 100) {
+    throw new Error('Supabase returned an invalid welcome-grant response');
+  }
+  return value as { granted: boolean; status: 'granted' | 'already_granted'; amountNxc: number; balanceNxc: number };
+}
+
+export async function getNoxWallet(
+  verifiedFirebaseUid: string,
+  env: Record<string, string | undefined> = process.env,
+  options: SupabaseWalletFetchOptions = {},
+): Promise<NoxWalletSnapshot | null> {
+  validateUid(verifiedFirebaseUid);
+  const result = await callRpc<unknown>(
+    'nox_get_wallet',
+    { p_firebase_uid: verifiedFirebaseUid },
+    env,
+    options,
+  );
+  if (result === null) return null;
+  if (!result || typeof result !== 'object') throw new Error('Supabase returned an invalid wallet response');
+  const value = result as Record<string, unknown>;
+  if (!Number.isSafeInteger(value.balanceNxc) || (value.balanceNxc as number) < 0 ||
+      !Number.isSafeInteger(value.totalEarnedNxc) || (value.totalEarnedNxc as number) < 0 ||
+      !Number.isSafeInteger(value.totalSpentNxc) || (value.totalSpentNxc as number) < 0 ||
+      typeof value.updatedAt !== 'string') {
+    throw new Error('Supabase returned an invalid wallet response');
+  }
+  return value as NoxWalletSnapshot;
+}

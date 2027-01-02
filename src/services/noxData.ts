@@ -2206,7 +2206,7 @@ export async function fetchMyWallet(uid: string): Promise<NoxWallet | null> {
   const user = auth.currentUser;
   if (!user || user.uid !== uid) throw new Error('جلسة المستخدم غير صالحة لقراءة المحفظة.');
   const token = await user.getIdToken();
-  const response = await fetch('/api/v1/wallet/me', {
+  const response = await fetch('/api/v1/nxc-wallet/me', {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (response.status === 404) return null;
@@ -2234,7 +2234,7 @@ export async function fetchMyTransactions(uid: string): Promise<NoxWalletTx[]> {
   const user = auth.currentUser;
   if (!user || user.uid !== uid) throw new Error('جلسة المستخدم غير صالحة لقراءة سجل المحفظة.');
   const token = await user.getIdToken();
-  const response = await fetch('/api/v1/wallet/transactions?limit=40', {
+  const response = await fetch('/api/v1/nxc-wallet/transactions?limit=40', {
     headers: { Authorization: `Bearer ${token}` },
   });
   if (!response.ok) throw new Error('تعذر قراءة سجل معاملات NXC من قاعدة البيانات الأساسية.');

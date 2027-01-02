@@ -438,7 +438,7 @@ export async function ensureAdminDefaultsSeeded(isAdmin: boolean, adminUid: stri
     const settingsSnap = await getDoc(settingsRef);
     if (!settingsSnap.exists()) {
       await setDoc(settingsRef, {
-        orangeCashNumber: '01200000000',
+        orangeCashNumber: '',
         orangeCashInstructions:
           'قم بتحويل قيمة الباقة إلى رقم Orange Cash الموضح، ثم أدخل رقم الهاتف المحوّل منه والرقم المرجعي للعملية لإتمام المراجعة.',
         liveEnabled: true,
@@ -448,45 +448,7 @@ export async function ensureAdminDefaultsSeeded(isAdmin: boolean, adminUid: stri
         updatedAt: serverTimestamp(),
       });
     }
-    const giftsSnap = await getDocs(query(collection(db, 'gift_catalog'), limit(5)));
-    if (giftsSnap.empty) {
-      const defaults = [
-        { id: 'gift_bolt', name: 'شرارة البرق', iconKey: 'zap', priceNxc: 10, xpValue: 15, effectStyle: 'gold_spark', active: true },
-        { id: 'gift_crown', name: 'تاج نوكس', iconKey: 'crown', priceNxc: 50, xpValue: 75, effectStyle: 'royal_burst', active: true },
-        { id: 'gift_rocket', name: 'صاروخ البث', iconKey: 'rocket', priceNxc: 150, xpValue: 220, effectStyle: 'meteor_flare', active: true },
-        { id: 'gift_diamond', name: 'ماسة القمة', iconKey: 'gem', priceNxc: 500, xpValue: 750, effectStyle: 'prism_nova', active: true },
-      ];
-      for (const item of defaults) {
-        await setDoc(doc(db, 'gift_catalog', item.id), {
-          name: item.name,
-          iconKey: item.iconKey,
-          priceNxc: item.priceNxc,
-          xpValue: item.xpValue,
-          effectStyle: item.effectStyle,
-          active: item.active,
-          updatedAt: serverTimestamp(),
-        });
-      }
-    }
 
-    const pkgSnap = await getDocs(query(collection(db, 'nxc_packages'), limit(5)));
-    if (pkgSnap.empty) {
-      const pkgs = [
-        { id: 'pkg_starter', title: 'باقة البداية', amountNxc: 100, bonusNxc: 10, priceEgp: 50, active: true },
-        { id: 'pkg_pro', title: 'باقة المبدعين', amountNxc: 500, bonusNxc: 75, priceEgp: 220, active: true },
-        { id: 'pkg_vip', title: 'باقة القمة', amountNxc: 1500, bonusNxc: 300, priceEgp: 600, active: true },
-      ];
-      for (const p of pkgs) {
-        await setDoc(doc(db, 'nxc_packages', p.id), {
-          title: p.title,
-          amountNxc: p.amountNxc,
-          bonusNxc: p.bonusNxc,
-          priceEgp: p.priceEgp,
-          active: p.active,
-          updatedAt: serverTimestamp(),
-        });
-      }
-    }
   } catch (err) {
     console.warn('Admin default seeding skipped:', err);
   }

@@ -8,9 +8,20 @@ const app = getApps().length === 0 ? initializeApp() : getApps()[0];
 const firestore = getFirestore(app, 'ai-studio-e45d3248-ce58-4bc6-b3d5-ec1990111d39');
 const WELCOME_BONUS_NXC = 100;
 
+// Legacy Firestore wallet writes are deliberately disabled. Supabase is the
+// canonical NXC ledger; do not re-enable these handlers until each operation
+// has an equivalent atomic Supabase RPC and end-to-end tests.
+function rejectLegacyFirestoreWalletWrite(): never {
+  throw new HttpsError(
+    'failed-precondition',
+    'عمليات محفظة NXC متوقفة مؤقتاً لحين اكتمال ربط قاعدة المحفظة الأساسية.'
+  );
+}
+
 export const ensureWelcomeWallet = onCall(
   { region: 'us-central1', maxInstances: 10 },
   async (request) => {
+    rejectLegacyFirestoreWalletWrite();
     const uid = request.auth?.uid;
     if (!uid) {
       throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
@@ -106,6 +117,7 @@ async function requireWalletAdmin(uid: string, token: unknown): Promise<void> {
 export const submitOrangeCashRecharge = onCall(
   { region: 'us-central1', maxInstances: 20 },
   async (request) => {
+    rejectLegacyFirestoreWalletWrite();
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
     const data = (request.data ?? {}) as RechargeSubmission;
@@ -171,6 +183,7 @@ export const submitOrangeCashRecharge = onCall(
 export const reviewOrangeCashRecharge = onCall(
   { region: 'us-central1', maxInstances: 10 },
   async (request) => {
+    rejectLegacyFirestoreWalletWrite();
     const adminUid = request.auth?.uid;
     if (!adminUid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
     await requireWalletAdmin(adminUid, request.auth?.token ?? {});
@@ -270,6 +283,7 @@ type PayoutSubmission = {
 export const submitCreatorPayout = onCall(
   { region: 'us-central1', maxInstances: 20 },
   async (request) => {
+    rejectLegacyFirestoreWalletWrite();
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
     const data = (request.data ?? {}) as PayoutSubmission;
@@ -348,6 +362,7 @@ export const submitCreatorPayout = onCall(
 export const reviewCreatorPayout = onCall(
   { region: 'us-central1', maxInstances: 10 },
   async (request) => {
+    rejectLegacyFirestoreWalletWrite();
     const adminUid = request.auth?.uid;
     if (!adminUid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
     await requireWalletAdmin(adminUid, request.auth?.token ?? {});
@@ -462,6 +477,7 @@ function activeVipTier(data: Record<string, unknown>): number {
 export const sendNoxGift = onCall(
   { region: 'us-central1', maxInstances: 20 },
   async (request) => {
+    rejectLegacyFirestoreWalletWrite();
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
     const recipientUid = cleanText(request.data?.recipientUid, 1, 128);
@@ -547,6 +563,7 @@ export const sendNoxGift = onCall(
 export const purchaseNoxFrame = onCall(
   { region: 'us-central1', maxInstances: 20 },
   async (request) => {
+    rejectLegacyFirestoreWalletWrite();
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
     const frameId = cleanText(request.data?.frameId, 1, 64);
@@ -614,6 +631,7 @@ export const equipNoxFrame = onCall(
 export const upgradeNoxVip = onCall(
   { region: 'us-central1', maxInstances: 20 },
   async (request) => {
+    rejectLegacyFirestoreWalletWrite();
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
     const targetTier = Number(request.data?.tier);
@@ -663,6 +681,7 @@ export const upgradeNoxVip = onCall(
 export const unlockPaidNoxVideo = onCall(
   { region: 'us-central1', maxInstances: 20 },
   async (request) => {
+    rejectLegacyFirestoreWalletWrite();
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
     const videoId = cleanText(request.data?.videoId, 1, 128);
@@ -732,6 +751,7 @@ export const unlockPaidNoxVideo = onCall(
 export const purchaseNoxStoreProduct = onCall(
   { region: 'us-central1', maxInstances: 20 },
   async (request) => {
+    rejectLegacyFirestoreWalletWrite();
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
     const productId = cleanText(request.data?.productId, 1, 128);
@@ -861,6 +881,7 @@ function levelFromXp(totalXp: number): number {
 export const claimNoxDailyCheckin = onCall(
   { region: 'us-central1', maxInstances: 20 },
   async (request) => {
+    rejectLegacyFirestoreWalletWrite();
     const uid = request.auth?.uid;
     if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
     const today = new Date();

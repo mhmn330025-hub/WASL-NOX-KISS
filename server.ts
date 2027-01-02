@@ -3720,10 +3720,9 @@ app.post('/api/v1/firebase/profile-fallback', async (req: Request, res: Response
     const uid = claims.sub;
     let isAdmin = typeof claims.email === 'string' && FIREBASE_ADMIN_BOOTSTRAP_EMAIL !== '' && claims.email.toLowerCase() === FIREBASE_ADMIN_BOOTSTRAP_EMAIL && claims.email_verified === true;
 
-    const [pubRes, privRes, walletRes, adminRes] = await Promise.all([
+    const [pubRes, privRes, adminRes] = await Promise.all([
       fetchFirestoreRestDoc(fbCfg.projectId, fbCfg.firestoreDatabaseId, `users_public/${encodeURIComponent(uid)}`, rawToken),
       fetchFirestoreRestDoc(fbCfg.projectId, fbCfg.firestoreDatabaseId, `users_private/${encodeURIComponent(uid)}`, rawToken),
-      fetchFirestoreRestDoc(fbCfg.projectId, fbCfg.firestoreDatabaseId, `wallets/${encodeURIComponent(uid)}`, rawToken),
       isAdmin
         ? Promise.resolve({ status: 200, data: { active: true } as Record<string, unknown> })
         : fetchFirestoreRestDoc(fbCfg.projectId, fbCfg.firestoreDatabaseId, `admins/${encodeURIComponent(uid)}`, rawToken),
@@ -3745,7 +3744,6 @@ app.post('/api/v1/firebase/profile-fallback', async (req: Request, res: Response
       needsOnboarding,
       profile: pub,
       privateSettings: priv,
-      wallet: walletRes.data,
     });
   } catch {
     res.status(401).json({ error: 'Invalid Firebase ID token' });

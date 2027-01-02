@@ -1,22 +1,55 @@
-# WASL / NOX — بنية التطبيق والخدمات
+# WASL NOX — authoritative service architecture
 
-## قرار البنية للمرحلة الأولى
-- **قاعدة البيانات المستهدفة:** PostgreSQL (Supabase مذكور في التوثيق السابق؛ لم يتم التحقق من وجود مشروع فعلي أو من الخطة والتكلفة). يجب مراجعة `database/migrations/001_initial_schema.sql` ومطابقته مع القاعدة الفعلية قبل تشغيله؛ لا تنفّذه على قاعدة قائمة بشكل أعمى.
-- **الهوية:** لا تُنشأ هوية ثانية ولا جدول كلمات مرور جديد. التطبيق الحالي يعتمد Firebase Auth/Firestore في أجزاء واسعة؛ لذلك يظل تسجيل الدخول الحالي دون تغيير إلى أن تكتمل خطة نقل هوية موثّقة تحفظ نفس `uid` والحسابات والجلسات. إضافة متغيرات Supabase لا تعني أن التطبيق انتقل بالفعل إليه.
-- **الوسائط:** DBByte عبر S3-compatible API. المفاتيح تحفظ على الخادم فقط. لا يوضع secret key في أي متغير `VITE_*` ولا في Git.
-- **الصوت والفيديو:** Agora، مع توقيع الرموز من الخادم فقط.
-- **الغرف:** محرك WebSocket authoritative على الخادم. المرحلة الحالية 20 غرفة × 10 لاعبين؛ التصميم يسمح بالتوسع إلى 100 غرفة. يجب فرض السعة ونتيجة الدور ومعاملات NXC من الخادم، لا من المتصفح.
-- **التشغيل:** Node.js + Express + Vite. لا يعتمد هذا الإعداد على Cloudflare أو Oracle أو Redis.
+This document records the agreed target architecture. It supersedes earlier DBByte,
+Firestore-wallet, and local in-memory persistence assumptions.
 
-## حدود مهمة
-ملفات تكامل PostgreSQL الحالية هي فحوص جاهزية وليست عميل قاعدة بيانات متصلًا. وملف تكامل الوسائط الحالي يتحقق من الإعدادات فقط؛ لا يعني أن رفع S3/DBByte أصبح فعالًا. يلزم إكمال طبقة الاتصال والرفع واختبارها بعد إدخال بيانات الخدمات الصحيحة.
+## Authoritative service responsibilities
 
-## مصدر البيانات الفعلي وحالة المرحلة
-- يستخدم التطبيق حاليًا Firebase Auth/Firestore في مسارات واجهة المستخدم؛ بعض مسارات الخادم المحلي تحفظ حالتها في الذاكرة فقط، ولذلك لا تمثل قاعدة بيانات دائمة أو إعدادًا صالحًا للإنتاج متعدد النسخ.
-- مخطط PostgreSQL وترحيل `001_initial_schema.sql` تجهيز أولي فقط. لم يتم الاتصال بقاعدة خارجية أو تشغيل ترحيل أو نقل بيانات.
-- `/api/v1/health` يعرض حالة PostgreSQL كـ`not_configured` أو `configured_unverified`، ويثبت `connection: not_tested`. وجود `DATABASE_URL` وحده لا يثبت نجاح الاتصال.
-- قبل اعتماد PostgreSQL كمصدر أساسي، يلزم التحقق من الحساب والخطة والتكلفة وحدودها، أخذ نسخة احتياطية قابلة للاستعادة، مطابقة المخطط مع القاعدة الفعلية، ثم اختبار ترحيل تجريبي ومراجعة توافق التطبيق. لا تنفذ ترحيلًا على بيانات حقيقية بهذه المرحلة.
-- لم تُفعّل أو تُنشأ خدمات مدفوعة، ولم تتغير إعدادات Firebase أو حسابات المستخدمين أو الأرصدة.
+| Service | Responsibility |
+|---|---|
+| Supabase PostgreSQL | Primary durable database: user-linked persistent application data, NXC wallet and immutable financial ledger |
+| Firebase Authentication | Sign-in and identity for newly registered accounts |
+| Firebase Firestore | Realtime data only where live document updates are useful; not the canonical NXC wallet |
+| Firebase Cloud Messaging | Push notifications |
+| Backblaze B2 | Image and video object storage |
+| Upstash Redis | Temporary state, ephemeral coordination, and user presence |
+| Node.js | Trusted application server, API endpoints, authorization, and background operations |
 
-## متغيرات البيئة
-راجع `.env.example`. لا تضع مفاتيح حقيقية في المستودع. `DATABASE_URL` و`SUPABASE_SERVICE_ROLE_KEY` و`AGORA_APP_CERTIFICATE` ومفاتيح DBByte أسرار خادمية.
+## Identity and wallet boundaries
+
+- Firebase Authentication remains the user sign-in provider. Email/password registration does not require email verification; phone is optional; Google sign-in remains available.
+- The backend must verify Firebase ID tokens cryptographically and derive the Firebase UID from the verified token. Never trust a client-supplied UID.
+- Supabase is the durable source of truth for NXC balances and transactions. Firestore and process-memory Maps are not alternate wallet stores.
+- A new account receives exactly 100 NXC through a server-authoritative, idempotent transaction with an immutable `welcome_bonus` ledger entry.
+- Client applications never write wallet balances or financial ledger entries directly.
+- Supabase service-role credentials, Backblaze keys, and Upstash tokens are server-only. Never use `VITE_*` prefixes for secrets.
+- Existing Supabase Auth/profile and `nox_wallet` data are separate existing records. Do not import, match, reset, or mutate them as part of the new Firebase identity path without an explicit reviewed migration.
+
+## Implementation status (2027-01-02)
+
+### Repository work completed in this slice
+
+- Added an isolated forward migration at `database/migrations/002_nox_core_supabase_wallet.sql`.
+- The migration introduces a separate `nox_core` schema keyed by verified Firebase UID; it does not alter the existing `public.profiles`, `auth.users`, or `nox_wallet` schema.
+- Added server-only Supabase RPC adapter for welcome-wallet creation and wallet reads.
+- Added focused adapter tests and a rollout note.
+- Updated `.env.example` to describe Backblaze B2, Upstash Redis, and Firebase Admin/FCM configuration without real credentials.
+
+### Not yet connected or enabled
+
+- The SQL migration has **not** been applied to the live Supabase project.
+- The connected Supabase project contains existing profiles and wallet records in its separate NOX schema. The new NXC schema has not been created there.
+- The adapter is a foundation; current client wallet call sites and Firebase callable financial operations still need to be migrated to this service before any financial operation can be enabled.
+- Firebase Firestore remains in use for some existing realtime/product data, but it is not approved as the NXC wallet source.
+- Backblaze B2, Upstash Redis, and FCM adapters still require implementation, server credentials, and integration tests. No provider secrets are committed.
+- No production database migration, account creation, balance mutation, service deployment, or hosting change was performed in this slice.
+
+## Rollout rules
+
+1. Work on `cleanup-demo-content`; do not modify or merge `main`.
+2. Review and test the forward SQL migration on an isolated Supabase development branch before applying it to the connected project. Do not create a paid branch or change billing without the required cost review.
+3. Verify Firebase UID handling and new-account provisioning end to end before allowing NXC wallet creation.
+4. Migrate every financial call site to server-owned Supabase transactions, then test replay, concurrency, insufficient funds, immutable ledger, and reconciliation.
+5. Keep financial features fail-closed until all call sites and tests are migrated.
+6. Configure Backblaze B2, Upstash Redis, and FCM using deployment secrets or workload identity; never commit credentials.
+7. Do not deploy production services or alter existing records as part of repository-only work.

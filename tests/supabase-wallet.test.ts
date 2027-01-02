@@ -48,6 +48,14 @@ test('wallet adapter fails closed without server credentials', async () => {
   await assert.rejects(() => getNoxWallet('firebase-uid-2', {}, { fetcher: mockFetch(null).fetcher }));
 });
 
+test('wallet adapter rejects malformed provider JSON without exposing its body', async () => {
+  const fetcher = (async () => new Response('{not-json', {
+    status: 200,
+    headers: { 'Content-Type': 'application/json' },
+  })) as typeof fetch;
+  await assert.rejects(() => getNoxWallet('firebase-uid-2', env, { fetcher }), SyntaxError);
+});
+
 test('wallet adapter does not leak provider error bodies', async () => {
   const mock = mockFetch({ error: 'sensitive sql detail' }, 500);
   await assert.rejects(

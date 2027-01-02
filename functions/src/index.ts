@@ -567,9 +567,13 @@ export const upgradeNoxVip = onCall(
       if (!profile.exists || !wallet.exists) throw new HttpsError('failed-precondition', 'الحساب أو المحفظة غير مهيأة.');
       const data = profile.data()!;
       const currentTier = safeWalletAmount(data.vipTier || 0);
+      const currentOwned = Array.isArray(data.ownedFrames) ? data.ownedFrames.filter((x): x is string => typeof x === 'string') : [];
+      if (op.exists && currentTier >= targetTier) {
+        return { status: 'already_upgraded', vipTier: currentTier, ownedFrames: currentOwned, activeFrame: data.activeFrame || 'royal_gold' };
+      }
       if (targetTier <= currentTier) throw new HttpsError('failed-precondition', 'يجب اختيار رتبة أعلى من رتبتك الحالية.');
       if (targetTier !== currentTier + 1) throw new HttpsError('failed-precondition', 'يجب ترقية رتب VIP بالتتابع.');
-      if (op.exists) throw new HttpsError('already-exists', 'تم تسجيل هذه الترقية مسبقاً.');
+      if (op.exists) throw new HttpsError('failed-precondition', 'سجل الترقية موجود لكن رتبة الحساب غير متطابقة؛ يلزم فحص السجل.');
       const walletData = wallet.data()!;
       const balance = safeWalletAmount(walletData.balanceNxc);
       const spent = safeWalletAmount(walletData.totalSpentNxc);
@@ -686,8 +690,19 @@ export const purchaseNoxStoreProduct = onCall(
     const debitRef = firestore.collection('wallet_transactions').doc(opId + '_debit');
     const creditRef = firestore.collection('wallet_transactions').doc(opId + '_credit');
     return firestore.runTransaction(async (tx) => {
-      const [op, product, buyerProfile] = await Promise.all([tx.get(opRef), tx.get(productRef), tx.get(buyerProfileRef)]);
-      if (op.exists) return { status: 'already_ordered', duplicate: true, orderId };
+      const [op, product, buyerProfile, existingOrder, buyerWallet] = await Promise.all([
+        tx.get(opRef), tx.get(productRef), tx.get(buyerProfileRef), tx.get(orderRef), tx.get(buyerWalletRef),
+      ]);
+      if (op.exists) {
+        if (!existingOrder.exists) throw new HttpsError('failed-precondition', 'سجل الطلب موجود دون الطلب نفسه؛ يلزم فحص السجل.');
+        const existing = existingOrder.data()!;
+        const dateValue = existing.createdAt?.toDate ? existing.createdAt.toDate() as Date : new Date();
+        return {
+          status: 'already_ordered', duplicate: true, orderId,
+          balanceNxc: buyerWallet.exists ? safeWalletAmount(buyerWallet.data()?.balanceNxc) : 0,
+          order: { id: orderId, ...existing, createdAt: dateValue.toISOString(), updatedAt: dateValue.toISOString() },
+        };
+      }
       if (!product.exists || product.data()?.active !== true) throw new HttpsError('not-found', 'المنتج غير متاح حالياً.');
       if (!buyerProfile.exists) throw new HttpsError('failed-precondition', 'الملف الشخصي غير مكتمل.');
       const prod = product.data()!;
@@ -695,8 +710,8 @@ export const purchaseNoxStoreProduct = onCall(
       if (merchantUid === uid) throw new HttpsError('failed-precondition', 'لا يمكنك شراء منتج من متجرك.');
       const merchantRef = firestore.collection('store_merchants').doc(merchantUid);
       const merchantWalletRef = firestore.collection('wallets').doc(merchantUid);
-      const [merchant, buyerWallet, merchantWallet] = await Promise.all([
-        tx.get(merchantRef), paymentMethod === 'nxc' ? tx.get(buyerWalletRef) : Promise.resolve(null),
+      const [merchant, merchantWallet] = await Promise.all([
+        tx.get(merchantRef),
         paymentMethod === 'nxc' ? tx.get(merchantWalletRef) : Promise.resolve(null),
       ]);
       if (!merchant.exists || merchant.data()?.active !== true || merchant.data()?.verified !== true) throw new HttpsError('failed-precondition', 'المتجر غير نشط أو غير معتمد.');

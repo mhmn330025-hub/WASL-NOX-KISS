@@ -217,3 +217,10 @@ export async function upgradeVipTierSecure(tier: number) {
   const result = await upgradeNoxVipCall({ tier });
   return result.data;
 }
+
+
+const unlockPaidNoxVideoCall = httpsCallable<{ videoId: string }, { status: string; duplicate: boolean; amountNxc?: number }>(functions, 'unlockPaidNoxVideo');
+export async function unlockPaidNoxVideoSecure(videoId: string) {
+  const result = await unlockPaidNoxVideoCall({ videoId });
+  return result.data;
+}

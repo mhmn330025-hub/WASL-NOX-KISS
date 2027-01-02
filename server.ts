@@ -7,6 +7,7 @@ import dotenv from 'dotenv';
 import { WebSocketServer, WebSocket } from 'ws';
 import { GoogleGenAI } from '@google/genai';
 import { getPostgresReadinessStatus } from './server/integrations/postgres';
+import { verifyFirebaseIdToken } from './server/auth/firebaseIdToken';
 
 dotenv.config();
 
@@ -3482,9 +3483,7 @@ async function verifyAnyUserRequest(
   req: Request,
 ): Promise<{ ok: boolean; uid?: string; displayName?: string; username?: string }> {
   const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) {
-    return { ok: false };
-  }
+  if (!header || !header.startsWith('Bearer ')) return { ok: false };
   const rawToken = header.slice('Bearer '.length).trim();
   if (!rawToken) return { ok: false };
 
@@ -3492,52 +3491,32 @@ async function verifyAnyUserRequest(
   if (localSess) {
     const acc = accountsByUid.get(localSess.uid);
     if (acc && !acc.isBanned) {
-      return {
-        ok: true,
-        uid: acc.uid,
-        displayName: acc.displayName,
-        username: acc.username,
-      };
+      return { ok: true, uid: acc.uid, displayName: acc.displayName, username: acc.username };
     }
     return { ok: false };
   }
 
   const fbCfg = getFirebaseAppletConfig();
-  if (!fbCfg.apiKey) return { ok: false };
+  if (!fbCfg.projectId) return { ok: false };
   try {
-    const lookupRes = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(fbCfg.apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken: rawToken }),
-      },
-    );
-    if (!lookupRes.ok) return { ok: false };
-    const lookupData = (await lookupRes.json()) as {
-      users?: { localId?: string; email?: string; displayName?: string }[];
-    };
-    const fbUser = lookupData.users?.[0];
-    if (!fbUser?.localId) return { ok: false };
+    const claims = await verifyFirebaseIdToken(rawToken, fbCfg.projectId);
     return {
       ok: true,
-      uid: fbUser.localId,
-      displayName: fbUser.displayName || fbUser.email?.split('@')[0] || 'عضو نوكس',
+      uid: claims.sub,
+      displayName: typeof claims.name === 'string' && claims.name.trim()
+        ? claims.name.trim()
+        : typeof claims.email === 'string' ? claims.email.split('@')[0] : 'عضو نوكس',
     };
   } catch {
     return { ok: false };
   }
 }
-
 async function verifyAdminRequest(req: Request): Promise<{ ok: boolean; uid?: string; displayName?: string }> {
   const header = req.headers.authorization;
-  if (!header || !header.startsWith('Bearer ')) {
-    return { ok: false };
-  }
+  if (!header || !header.startsWith('Bearer ')) return { ok: false };
   const rawToken = header.slice('Bearer '.length).trim();
   if (!rawToken) return { ok: false };
 
-  // 1. Check local_api session token
   const localSess = sessionsByTokenHash.get(hashToken(rawToken));
   if (localSess) {
     const acc = accountsByUid.get(localSess.uid);
@@ -3547,40 +3526,23 @@ async function verifyAdminRequest(req: Request): Promise<{ ok: boolean; uid?: st
     return { ok: false };
   }
 
-  // 2. Verify Firebase ID Token via Identity Toolkit + Bootstrap Email / admins/{uid}
   const fbCfg = getFirebaseAppletConfig();
-  if (!fbCfg.apiKey) return { ok: false };
+  if (!fbCfg.projectId) return { ok: false };
   try {
-    const lookupRes = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(fbCfg.apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken: rawToken }),
-      },
-    );
-    if (!lookupRes.ok) return { ok: false };
-    const lookupData = (await lookupRes.json()) as {
-      users?: { localId?: string; email?: string; emailVerified?: boolean; displayName?: string }[];
-    };
-    const fbUser = lookupData.users?.[0];
-    if (!fbUser?.localId) return { ok: false };
-
-    if (fbUser.email === FIREBASE_ADMIN_BOOTSTRAP_EMAIL && fbUser.emailVerified) {
-      return { ok: true, uid: fbUser.localId, displayName: fbUser.displayName || 'مدير NOX' };
+    const claims = await verifyFirebaseIdToken(rawToken, fbCfg.projectId);
+    if (claims.email === FIREBASE_ADMIN_BOOTSTRAP_EMAIL && claims.email_verified === true) {
+      return { ok: true, uid: claims.sub, displayName: typeof claims.name === 'string' ? claims.name : 'مدير NOX' };
     }
 
-    if (fbCfg.projectId && fbCfg.firestoreDatabaseId) {
+    if (fbCfg.firestoreDatabaseId) {
       const adminDocRes = await fetch(
-        `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(fbCfg.projectId)}/databases/${encodeURIComponent(fbCfg.firestoreDatabaseId)}/documents/admins/${encodeURIComponent(fbUser.localId)}`,
+        `https://firestore.googleapis.com/v1/projects/${encodeURIComponent(fbCfg.projectId)}/databases/${encodeURIComponent(fbCfg.firestoreDatabaseId)}/documents/admins/${encodeURIComponent(claims.sub)}`,
         { headers: { Authorization: `Bearer ${rawToken}` } },
       );
       if (adminDocRes.ok) {
-        const docJson = (await adminDocRes.json()) as {
-          fields?: { active?: { booleanValue?: boolean } };
-        };
+        const docJson = await adminDocRes.json() as { fields?: { active?: { booleanValue?: boolean } } };
         if (docJson.fields?.active?.booleanValue === true) {
-          return { ok: true, uid: fbUser.localId, displayName: fbUser.displayName || 'مدير NOX' };
+          return { ok: true, uid: claims.sub, displayName: typeof claims.name === 'string' ? claims.name : 'مدير NOX' };
         }
       }
     }
@@ -3654,35 +3616,15 @@ app.post('/api/v1/firebase/profile-fallback', async (req: Request, res: Response
   }
   const rawToken = header.slice('Bearer '.length).trim();
   const fbCfg = getFirebaseAppletConfig();
-  if (!fbCfg.apiKey || !fbCfg.projectId || !fbCfg.firestoreDatabaseId) {
-    res.status(503).json({ error: 'Firebase configuration missing' });
+  if (!fbCfg.projectId || !fbCfg.firestoreDatabaseId) {
+    res.status(503).json({ error: 'Firebase project configuration missing' });
     return;
   }
 
   try {
-    const lookupRes = await fetch(
-      `https://identitytoolkit.googleapis.com/v1/accounts:lookup?key=${encodeURIComponent(fbCfg.apiKey)}`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idToken: rawToken }),
-      },
-    );
-    if (!lookupRes.ok) {
-      res.status(401).json({ error: 'Invalid Firebase token' });
-      return;
-    }
-    const lookupData = (await lookupRes.json()) as {
-      users?: { localId?: string; email?: string; emailVerified?: boolean; displayName?: string }[];
-    };
-    const fbUser = lookupData.users?.[0];
-    if (!fbUser?.localId) {
-      res.status(401).json({ error: 'Firebase user not found' });
-      return;
-    }
-
-    const uid = fbUser.localId;
-    let isAdmin = fbUser.email === FIREBASE_ADMIN_BOOTSTRAP_EMAIL && Boolean(fbUser.emailVerified);
+    const claims = await verifyFirebaseIdToken(rawToken, fbCfg.projectId);
+    const uid = claims.sub;
+    let isAdmin = claims.email === FIREBASE_ADMIN_BOOTSTRAP_EMAIL && claims.email_verified === true;
 
     const [pubRes, privRes, walletRes, adminRes] = await Promise.all([
       fetchFirestoreRestDoc(fbCfg.projectId, fbCfg.firestoreDatabaseId, `users_public/${encodeURIComponent(uid)}`, rawToken),
@@ -3693,10 +3635,7 @@ app.post('/api/v1/firebase/profile-fallback', async (req: Request, res: Response
         : fetchFirestoreRestDoc(fbCfg.projectId, fbCfg.firestoreDatabaseId, `admins/${encodeURIComponent(uid)}`, rawToken),
     ]);
 
-    if (adminRes.data?.active === true) {
-      isAdmin = true;
-    }
-
+    if (adminRes.data?.active === true) isAdmin = true;
     if (!pubRes.data) {
       res.json({ ok: true, found: false, isAdmin });
       return;
@@ -3705,7 +3644,6 @@ app.post('/api/v1/firebase/profile-fallback', async (req: Request, res: Response
     const pub = pubRes.data;
     const priv = privRes.data;
     const needsOnboarding = !pub.noxId || !priv?.birthDate || !priv?.gender;
-
     res.json({
       ok: true,
       found: true,
@@ -3715,8 +3653,8 @@ app.post('/api/v1/firebase/profile-fallback', async (req: Request, res: Response
       privateSettings: priv,
       wallet: walletRes.data,
     });
-  } catch (err) {
-    res.status(502).json({ error: err instanceof Error ? err.message : 'Firestore REST unreachable' });
+  } catch {
+    res.status(401).json({ error: 'Invalid Firebase ID token' });
   }
 });
 

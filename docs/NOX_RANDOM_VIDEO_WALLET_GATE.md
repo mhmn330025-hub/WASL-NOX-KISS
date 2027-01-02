@@ -28,3 +28,11 @@ Do not debit through Supabase and do not weaken Firestore rules globally. Do not
 ## Current safety state
 
 The endpoint remains fail-closed. No NXC has been charged by this feature. No live Firestore rules, wallet balances, Supabase schema, or production deployment were changed by this audit.
+
+## Hosting/runtime boundary confirmed on 2027-01-02
+
+- The repository's current backend entry point is an Express server started with `tsx server.ts` (see `package.json` scripts). The checked-in server is not an AppDeploy SDK router/handler.
+- AppDeploy's documented secret API is available to AppDeploy SDK backend code through `secrets.readSecret()`; the SDK documentation does not establish that these secrets are exposed as environment variables to this separate Express process.
+- The existing AppDeploy app `wasl-nox-realtime-proof-lab-hf3hm8` is a separate Realtime Proof Lab deployment, not evidence that the GitHub Express server is deployed there. Its currently listed production secret names include `FIREBASE_WEB_API_KEY` only; no Firebase Admin credential is configured there.
+- Therefore, do not create or bind a Firebase service-account secret to the Proof Lab and assume it will enable the GitHub endpoint. First identify and verify the actual hosting target for the Express server, then use that host's supported secret manager and deployment workflow. If the intended target is AppDeploy, implement and test a deliberate AppDeploy backend adapter rather than assuming the Express server runs unchanged.
+- No Firebase Admin dependency, service-account secret, Firestore rule, wallet mutation, or deployment was added as part of this hosting-boundary review.

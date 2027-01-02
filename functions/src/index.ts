@@ -415,7 +415,7 @@ function activeVipTier(data: Record<string, unknown>): number {
   const tier = safeWalletAmount(data.vipTier || 0);
   const expiry = data.vipExpiresAt as { toDate?: () => Date } | Date | undefined;
   const expiryDate = expiry instanceof Date ? expiry : expiry?.toDate?.();
-  return expiryDate && expiryDate.getTime() <= Date.now() ? 0 : tier;
+  return !expiryDate || expiryDate.getTime() <= Date.now() ? 0 : tier;
 }
 
 export const sendNoxGift = onCall(

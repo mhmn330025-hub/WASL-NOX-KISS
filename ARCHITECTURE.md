@@ -41,6 +41,7 @@ Firestore-wallet, and local in-memory persistence assumptions.
 - Legacy `/api/v1/auth/*` process-memory account routes are blocked; Firebase Authentication is the only supported account identity path, preventing synthetic in-memory accounts and welcome balances.
 - Legacy `/api/v1/wallet/*` process-memory endpoints are blocked at the Express layer to prevent route collisions and split-brain wallet reads/writes.
 - The Firebase profile fallback endpoint no longer reads or returns the legacy Firestore `wallets` collection; wallet data is never sourced from Firestore or process memory.
+- Firestore client rules deny reads and writes to the legacy `wallets` and `wallet_transactions` collections. The Supabase `nox_core` schema is the sole client-visible wallet source through authenticated Node.js APIs.
 - Added the forward-only migration `003_nox_core_wallet_history.sql` for bounded ledger reads. It depends on migration 002.
 - Legacy Firebase callable handlers that mutate NXC balances or wallet-related requests are now fail-closed. They must not be re-enabled until equivalent atomic Supabase operations and end-to-end tests exist.
 - The legacy Firestore callable handlers for gifts, NXC purchases, recharge approval, payout reservation/review, paid video unlocks, and daily rewards are therefore unavailable for now. This is intentional protection against split-brain balances.

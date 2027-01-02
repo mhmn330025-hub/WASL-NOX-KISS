@@ -3685,6 +3685,11 @@ app.post('/api/v1/nxc-wallet/recharge/requests', async (req: Request, res: Respo
     res.status(429).json({ error: 'طلبات الشحن كثيرة. حاول بعد قليل.' }); return;
   }
   try {
+    const paymentSettings = await getNoxPaymentSettings();
+    if (!paymentSettings.destinationNumber.trim()) {
+      res.status(409).json({ error: 'الشحن غير متاح حاليًا. لم يتم إعداد رقم Vodafone Cash من الإدارة.' });
+      return;
+    }
     const result = await createNoxRechargeRequest(uid, {
       packageId, currencyCode, localAmount, senderPhone, transferReference, idempotencyKey,
     });

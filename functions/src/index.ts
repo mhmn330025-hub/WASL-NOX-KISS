@@ -828,3 +828,25 @@ export const claimNoxDailyCheckin = onCall(
     });
   },
 );
+
+
+export const getNoxDailyRewardsState = onCall(
+  { region: 'us-central1', maxInstances: 20 },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const stateSnap = await firestore.collection('reward_state').doc(uid).get();
+    const state = stateSnap.exists ? stateSnap.data()! : {};
+    const checkedInToday = state.lastCheckinDateKey === todayKey;
+    return {
+      todayKey,
+      streakCount: safeWalletAmount(state.streakCount || 0),
+      checkedInToday,
+      questProgress: {},
+      claimedQuestIds: [],
+      freeWheelUsedToday: false,
+      arcadeWinsToday: 0,
+    };
+  },
+);

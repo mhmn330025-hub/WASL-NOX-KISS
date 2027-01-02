@@ -1,3 +1,4 @@
+import { NXC_RECHARGE_PACKAGES } from '../lib/nxcPackages';
 import {
   collection,
   doc,
@@ -2253,29 +2254,18 @@ export async function fetchGiftCatalog(_includeInactive = false): Promise<NoxGif
   return payload.gifts;
 }
 
-export async function fetchNxcPackages(includeInactive = false): Promise<NoxPackage[]> {
-  try {
-    const q = includeInactive
-      ? query(collection(db, 'nxc_packages'), limit(30))
-      : query(collection(db, 'nxc_packages'), where('active', '==', true), limit(30));
-    const snap = await getDocs(q);
-    if (snap.empty) {
-      return [
-        { id: 'pkg_starter', title: 'باقة البداية', amountNxc: 100, bonusNxc: 10, priceEgp: 50, active: true, updatedAt: new Date().toISOString() },
-        { id: 'pkg_pro', title: 'باقة المبدعين', amountNxc: 500, bonusNxc: 75, priceEgp: 220, active: true, updatedAt: new Date().toISOString() },
-      ];
-    }
-    return snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        ...(data as Omit<NoxPackage, 'id' | 'updatedAt'>),
-        updatedAt: toIso(data.updatedAt),
-      };
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, 'nxc_packages');
-  }
+export async function fetchNxcPackages(_includeInactive = false): Promise<NoxPackage[]> {
+  // Canonical catalogue only. Do not read legacy Firestore package values or
+  // trust client-editable package prices/bonuses.
+  return NXC_RECHARGE_PACKAGES.map((pkg) => ({
+    id: pkg.id,
+    title: pkg.title,
+    amountNxc: pkg.baseNxc,
+    bonusNxc: pkg.bonusNxc,
+    priceUsd: pkg.priceUsd,
+    active: true,
+    updatedAt: '',
+  }));
 }
 
 export async function fetchSystemSettings(): Promise<NoxSystemSettings> {

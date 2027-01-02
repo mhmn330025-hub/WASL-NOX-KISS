@@ -450,14 +450,14 @@ export function WalletModule({
                   required
                   value={transferRef}
                   onChange={(e) => setTransferRef(e.target.value)}
-                  placeholder="مثال: OC-984210"
+                  placeholder="مثال: VC-984210"
                   className="w-full bg-[var(--nox-bg)] border border-[var(--nox-border)] focus:border-[#E1306C] rounded-2xl px-3 py-2 text-xs text-[var(--nox-text)] outline-none"
                 />
               </div>
 
               <button
                 type="submit"
-                disabled={submitting || !selectedPkg || amountEgp <= 0}
+                disabled={submitting || !selectedPkg || amountEgp <= 0 || !systemSettings.orangeCashNumber?.trim()}
                 className="w-full py-3 rounded-full bg-nox-gradient text-white font-bold text-xs cursor-pointer disabled:opacity-60"
               >
                 {submitting ? 'جارٍ إرسال طلب الشحن...' : 'إرسال طلب الشحن للمراجعة'}

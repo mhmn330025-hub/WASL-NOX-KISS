@@ -242,3 +242,38 @@ export async function sendNoxGift(
   }
   return value as unknown as NoxGiftTransferResult;
 }
+
+
+export interface NoxGiftCatalogItem {
+  id: string;
+  priceNxc: number;
+  xpValue: number;
+  iconKey: string;
+  effectStyle: string;
+  active: true;
+  updatedAt: string;
+}
+
+export async function getNoxGiftCatalog(
+  env: Record<string, string | undefined> = process.env,
+  options: SupabaseWalletFetchOptions = {},
+): Promise<NoxGiftCatalogItem[]> {
+  const result = await callRpc<unknown>('nox_get_gift_catalog', {}, env, options);
+  if (!Array.isArray(result)) throw new Error('Supabase returned an invalid gift catalog');
+  return result.map((row): NoxGiftCatalogItem => {
+    if (!row || typeof row !== 'object') throw new Error('Supabase returned an invalid gift catalog item');
+    const value = row as Record<string, unknown>;
+    if (typeof value.id !== 'string' || value.id.length < 1 || value.id.length > 64 ||
+        !Number.isSafeInteger(value.priceNxc) || (value.priceNxc as number) <= 0 ||
+        !Number.isSafeInteger(value.xpValue) || (value.xpValue as number) < 0 ||
+        typeof value.iconKey !== 'string' || typeof value.effectStyle !== 'string' ||
+        value.active !== true || typeof value.updatedAt !== 'string') {
+      throw new Error('Supabase returned an invalid gift catalog item');
+    }
+    return {
+      id: value.id, priceNxc: value.priceNxc as number,
+      xpValue: value.xpValue as number, iconKey: value.iconKey,
+      effectStyle: value.effectStyle, active: true, updatedAt: value.updatedAt,
+    };
+  });
+}

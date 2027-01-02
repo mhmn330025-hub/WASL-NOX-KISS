@@ -88,7 +88,7 @@ import { AvatarWithFrame, NoxLevelBadge, NoxVipBadge, NoxLevelVerificationBadge 
 
 const DEFAULT_SETTINGS: NoxSystemSettings = {
   id: 'global',
-  orangeCashNumber: '01200000000',
+  orangeCashNumber: '',
   orangeCashInstructions:
     'قم بتحويل قيمة الباقة إلى رقم Orange Cash المعتمد ثم أدخل رقم هاتفك والرقم المرجعي للتحويل.',
   liveEnabled: true,

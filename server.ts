@@ -2153,6 +2153,17 @@ app.post('/api/v1/wallet/idempotency-check', async (req: Request, res: Response)
 });
 
 // ---------------------------------------------------------------------------
+// Fail closed: legacy in-memory wallet mutations must never process financial actions.
+app.use([
+  '/api/v1/wallet/unlock-video',
+  '/api/v1/wallet/purchase-frame',
+  '/api/v1/wallet/upgrade-vip',
+  '/api/v1/wallet/payout',
+  '/api/v1/wallet/gift',
+], (_req: Request, res: Response) => {
+  res.status(410).json({ error: 'المسار المالي القديم متوقف. استخدم محفظة NXC الموحدة؛ لم يتم تنفيذ أي خصم.' });
+});
+
 // Local API NXC Wallet Ledger, Atomic Gift Deduction & Room Music Search
 // ---------------------------------------------------------------------------
 interface LocalWalletTx {

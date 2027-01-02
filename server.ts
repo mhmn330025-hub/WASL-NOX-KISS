@@ -2693,7 +2693,8 @@ const rejectPendingNxcMutation = (_req: Request, res: Response) => {
 };
 app.post('/api/v1/rewards/track', rejectPendingNxcMutation);
 app.post('/api/v1/rewards/claim', rejectPendingNxcMutation);
-app.post('/api/v1/store/orders', rejectPendingNxcMutation);
+// Disable every legacy in-memory store-order method, including status changes.
+app.use('/api/v1/store/orders', rejectPendingNxcMutation);
 
 app.get('/api/v1/rewards/state', async (req: Request, res: Response) => {
   const userCheck = await verifyAnyUserRequest(req);

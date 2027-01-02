@@ -37,7 +37,7 @@
 
 ## 📦 محتويات المشروع
 - **Frontend:** React 18, TypeScript, Tailwind CSS, Lucide Icons.
-- **Backend:** Node.js, Express, Vite Middleware, Existing Firebase identity/data paths retained during migration; Supabase PostgreSQL is the target relational database; DBByte is the selected S3-compatible media provider (credentials and upload adapter still required).
+- **Backend:** Node.js, Express, Vite Middleware, Existing Firebase identity/data paths retained during migration; Supabase PostgreSQL is the target relational database; Backblaze B2 is the approved media-storage target (credentials and upload adapter still required).
 - **Modules:**
   - ريلمين (Reels & Paid Videos)
   - بث مباشر (Live Streaming & PK Battles)

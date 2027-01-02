@@ -103,7 +103,7 @@ export function WalletModule({
   const [walletTab, setWalletTab] = useState<'recharge' | 'earnings' | 'vip'>('recharge');
   const [selectedPkg, setSelectedPkg] = useState<NoxPackage | null>(packages[0] || null);
   const [amountNxc, setAmountNxc] = useState(packages[0]?.amountNxc || 100);
-  const [amountEgp, setAmountEgp] = useState(packages[0]?.priceUsd || 1);
+  const [amountEgp, setAmountEgp] = useState(0);
   const [senderPhone, setSenderPhone] = useState('');
   const [transferRef, setTransferRef] = useState('');
   const [requests, setRequests] = useState<NoxRechargeRequest[]>([]);
@@ -146,19 +146,42 @@ export function WalletModule({
     if (packages.length > 0 && !selectedPkg) {
       setSelectedPkg(packages[0]);
       setAmountNxc(packages[0].amountNxc + packages[0].bonusNxc);
-      setAmountEgp(packages[0].priceUsd);
+      setAmountEgp(0);
     }
   }, [packages]);
 
   const handleSelectPackage = (pkg: NoxPackage) => {
     setSelectedPkg(pkg);
     setAmountNxc(pkg.amountNxc + pkg.bonusNxc);
-    setAmountEgp(pkg.priceUsd);
+    setAmountEgp(0);
   };
 
   const handleSubmitRecharge = async (e: FormEvent) => {
     e.preventDefault();
-    setBanner('كتالوج الباقات ظاهر بالأسعار المرجعية بالدولار، لكن إضافة الرصيد متوقفة حتى نشر محفظة Supabase ومسار مراجعة الشحن الآمن.');
+    if (!selectedPkg) {
+      setBanner('اختر باقة شحن أولاً.');
+      return;
+    }
+    setSubmitting(true);
+    setBanner(null);
+    try {
+      await submitOrangeCashRechargeRequest({
+        packageId: selectedPkg.id,
+        currencyCode: 'EGP',
+        localAmount: amountEgp,
+        senderPhone,
+        transferReference: transferRef,
+      });
+      setSenderPhone('');
+      setTransferRef('');
+      setBanner('تم تسجيل طلب الشحن في خادم المحفظة. سيُضاف NXC بعد مراجعة الإدارة وتأكيد التحويل.');
+      await loadWalletAuxiliary();
+      onRefreshWallet();
+    } catch (err) {
+      setBanner(err instanceof Error ? err.message : 'تعذر إرسال طلب الشحن.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleSubmitPayout = async (e: FormEvent) => {
@@ -383,18 +406,17 @@ export function WalletModule({
                     min={10}
                     required
                     value={amountNxc}
-                    onChange={(e) => setAmountNxc(Number(e.target.value))}
-                    className="w-full bg-[var(--nox-bg)] border border-[var(--nox-border)] focus:border-[#E1306C] rounded-2xl px-3 py-2 text-xs text-[var(--nox-text)] font-mono-num outline-none"
+                    readOnly
+                    className="w-full bg-[var(--nox-bg)] border border-[var(--nox-border)] rounded-2xl px-3 py-2 text-xs text-[var(--nox-text)] font-mono-num outline-none"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs text-[var(--nox-muted)] mb-1">السعر المرجعي (USD)</label>
+                  <label className="block text-xs text-[var(--nox-muted)] mb-1">المبلغ المحوّل (ج.م)</label>
                   <input
                     type="number"
                     min={1}
                     required
-                    readOnly
-                    value={amountEgp}
+                    value={amountEgp || ''}
                     onChange={(e) => setAmountEgp(Number(e.target.value))}
                     className="w-full bg-[var(--nox-bg)] border border-[var(--nox-border)] focus:border-[#E1306C] rounded-2xl px-3 py-2 text-xs text-[var(--nox-text)] font-mono-num outline-none"
                   />
@@ -427,10 +449,10 @@ export function WalletModule({
 
               <button
                 type="submit"
-                disabled={true}
-                className="w-full py-3 rounded-full bg-nox-gradient text-white font-bold text-xs cursor-not-allowed opacity-60"
+                disabled={submitting || !selectedPkg || amountEgp <= 0}
+                className="w-full py-3 rounded-full bg-nox-gradient text-white font-bold text-xs cursor-pointer disabled:opacity-60"
               >
-                الشحن غير متاح حتى تفعيل المراجعة الآمنة
+                {submitting ? 'جارٍ إرسال طلب الشحن...' : 'إرسال طلب الشحن للمراجعة'}
               </button>
             </form>
           </section>
@@ -449,7 +471,7 @@ export function WalletModule({
                     >
                       <div>
                         <div className="font-bold text-[var(--nox-text)] font-mono-num">
-                          {r.amountNxc} NXC · {r.amountEgp} EGP
+                          {r.amountNxc.toLocaleString()} NXC · {r.amountEgp.toLocaleString()} EGP
                         </div>
                         <div className="text-[11px] text-[var(--nox-muted)]">مرجع: {r.transferReference}</div>
                       </div>

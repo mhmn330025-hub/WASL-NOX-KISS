@@ -226,3 +226,141 @@ export const reviewOrangeCashRecharge = onCall(
     });
   },
 );
+
+
+type PayoutSubmission = {
+  diamondsRequested?: unknown;
+  method?: unknown;
+  destination?: unknown;
+  idempotencyKey?: unknown;
+};
+
+export const submitCreatorPayout = onCall(
+  { region: 'us-central1', maxInstances: 20 },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
+    const data = (request.data ?? {}) as PayoutSubmission;
+    const diamonds = data.diamondsRequested;
+    if (!Number.isSafeInteger(diamonds) || (diamonds as number) < 500 || (diamonds as number) > 10000000) {
+      throw new HttpsError('invalid-argument', 'الحد الأدنى للسحب 500 ماسة.');
+    }
+    if (!['orange_cash', 'vodafone_cash', 'instapay', 'bank'].includes(String(data.method))) {
+      throw new HttpsError('invalid-argument', 'وسيلة السحب غير صحيحة.');
+    }
+    const method = data.method as string;
+    const destination = cleanText(data.destination, 4, 140);
+    const idempotencyKey = cleanText(data.idempotencyKey, 8, 128);
+    const requestId = 'po_' + createHash('sha256').update(uid + ':' + idempotencyKey).digest('hex').slice(0, 40);
+    const reqRef = firestore.collection('payout_requests').doc(requestId);
+    const walletRef = firestore.collection('wallets').doc(uid);
+    const profileSnap = await firestore.collection('users_public').doc(uid).get();
+    const username = typeof profileSnap.data()?.username === 'string' ? profileSnap.data()!.username : 'member';
+    const displayName = typeof profileSnap.data()?.displayName === 'string' ? profileSnap.data()!.displayName : '';
+    const diamondsNumber = diamonds as number;
+    const amountNxc = Math.max(1, Math.round(diamondsNumber / 10));
+    const amountEgp = Math.round((diamondsNumber / 100) * 5 * 100) / 100;
+
+    return firestore.runTransaction(async (transaction) => {
+      const [existing, walletSnap] = await Promise.all([
+        transaction.get(reqRef), transaction.get(walletRef),
+      ]);
+      if (existing.exists) {
+        const prior = existing.data()!;
+        if (prior.uid !== uid) throw new HttpsError('already-exists', 'مفتاح العملية مستخدم.');
+        return { requestId, status: prior.status, duplicate: true };
+      }
+      if (!walletSnap.exists) throw new HttpsError('failed-precondition', 'المحفظة غير موجودة.');
+      const wallet = walletSnap.data()!;
+      if (!Number.isSafeInteger(wallet.earningsDiamonds) || wallet.earningsDiamonds < diamondsNumber) {
+        throw new HttpsError('failed-precondition', 'رصيد الماسات غير كافٍ.');
+      }
+      const withdrawn = Number.isSafeInteger(wallet.withdrawnNxc) ? wallet.withdrawnNxc : 0;
+      if (withdrawn + amountNxc > Number.MAX_SAFE_INTEGER) {
+        throw new HttpsError('failed-precondition', 'تعذر تسجيل طلب السحب بسبب تجاوز الحدود الآمنة.');
+      }
+      const now = FieldValue.serverTimestamp();
+      transaction.update(walletRef, {
+        earningsDiamonds: wallet.earningsDiamonds - diamondsNumber,
+        withdrawnNxc: withdrawn + amountNxc,
+        updatedAt: now,
+      });
+      transaction.create(reqRef, {
+        uid, username, ...(displayName ? { displayName } : {}),
+        diamondsRequested: diamondsNumber, amountNxc, amountEgp,
+        method, destination, status: 'pending', createdAt: now,
+      });
+      return { requestId, status: 'pending', duplicate: false };
+    });
+  },
+);
+
+export const reviewCreatorPayout = onCall(
+  { region: 'us-central1', maxInstances: 10 },
+  async (request) => {
+    const adminUid = request.auth?.uid;
+    if (!adminUid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
+    await requireWalletAdmin(adminUid, request.auth?.token ?? {});
+    const requestId = cleanText(request.data?.requestId, 3, 128);
+    const nextStatus = request.data?.status;
+    if (!['approved', 'paid', 'rejected'].includes(String(nextStatus))) {
+      throw new HttpsError('invalid-argument', 'حالة طلب السحب غير صحيحة.');
+    }
+    const note = typeof request.data?.reviewNote === 'string' ? request.data.reviewNote.trim().slice(0, 300) : '';
+    const reqRef = firestore.collection('payout_requests').doc(requestId);
+    return firestore.runTransaction(async (transaction) => {
+      const reqSnap = await transaction.get(reqRef);
+      if (!reqSnap.exists) throw new HttpsError('not-found', 'طلب السحب غير موجود.');
+      const item = reqSnap.data()!;
+      if (item.status === nextStatus) return { status: item.status, duplicate: true };
+      if (item.status === 'paid' || item.status === 'rejected' ||
+          (nextStatus === 'paid' && item.status !== 'approved') ||
+          (nextStatus === 'approved' && item.status !== 'pending')) {
+        throw new HttpsError('failed-precondition', 'انتقال حالة طلب السحب غير مسموح.');
+      }
+      const now = FieldValue.serverTimestamp();
+      if (nextStatus === 'rejected') {
+        const walletRef = firestore.collection('wallets').doc(item.uid);
+        const walletSnap = await transaction.get(walletRef);
+        if (!walletSnap.exists || !Number.isSafeInteger(item.diamondsRequested) ||
+            !Number.isSafeInteger(item.amountNxc) || item.diamondsRequested <= 0 || item.amountNxc <= 0) {
+          throw new HttpsError('failed-precondition', 'تعذر إرجاع الرصيد المحجوز؛ يلزم فحص المحفظة.');
+        }
+        const wallet = walletSnap.data()!;
+        const diamonds = wallet.earningsDiamonds;
+        const withdrawn = wallet.withdrawnNxc;
+        if (!Number.isSafeInteger(diamonds) || !Number.isSafeInteger(withdrawn) ||
+            diamonds + item.diamondsRequested > Number.MAX_SAFE_INTEGER || withdrawn < item.amountNxc) {
+          throw new HttpsError('failed-precondition', 'بيانات الرصيد غير متطابقة؛ يلزم فحص يدوي.');
+        }
+        transaction.update(walletRef, {
+          earningsDiamonds: diamonds + item.diamondsRequested,
+          withdrawnNxc: withdrawn - item.amountNxc,
+          updatedAt: now,
+        });
+      }
+      transaction.update(reqRef, {
+        status: nextStatus, reviewedBy: adminUid,
+        reviewNote: note || (nextStatus === 'rejected' ? 'تم رفض الطلب وإرجاع الماسات' : 'تمت المراجعة المالية'),
+        reviewedAt: now,
+      });
+      const auditRef = firestore.collection('admin_audit_logs').doc('payout_' + requestId);
+      transaction.set(auditRef, {
+        adminUid, action: 'PAYOUT_' + String(nextStatus).toUpperCase(),
+        targetType: 'payout_requests', targetId: requestId,
+        details: 'مراجعة طلب سحب أرباح المبدع', createdAt: now,
+      }, { merge: true });
+      const notificationRef = firestore.collection('notifications').doc('payout_' + requestId);
+      transaction.set(notificationRef, {
+        recipientUid: item.uid, actorUid: adminUid, actorName: 'إدارة أرباح NOX',
+        type: 'admin',
+        title: nextStatus === 'paid' ? 'تم تحويل أرباحك بنجاح' :
+          nextStatus === 'approved' ? 'تمت الموافقة على طلب السحب' :
+          'تم رفض طلب السحب وإرجاع الماسات',
+        body: 'طلب سحب ' + item.diamondsRequested + ' ماسة.',
+        targetModule: 'wallet', targetId: requestId, read: false, createdAt: now,
+      }, { merge: true });
+      return { status: nextStatus, duplicate: false };
+    });
+  },
+);

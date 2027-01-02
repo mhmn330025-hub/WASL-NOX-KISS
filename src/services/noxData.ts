@@ -28,6 +28,8 @@ import {
   db,
   submitOrangeCashRecharge,
   reviewOrangeCashRecharge,
+  submitCreatorPayout,
+  reviewCreatorPayout,
   ensureFirestoreOnline,
   handleFirestoreError,
   isFirestoreOfflineError,
@@ -2660,82 +2662,20 @@ export async function submitCreatorPayoutRequest(params: {
   method: NoxPayoutRequest['method'];
   destination: string;
 }): Promise<void> {
-  const { session, diamondsRequested, method, destination } = params;
-  const cleanDiamonds = Math.round(diamondsRequested);
-  if (!Number.isFinite(cleanDiamonds) || cleanDiamonds < MIN_PAYOUT_DIAMONDS) {
+  const diamondsRequested = Math.round(params.diamondsRequested);
+  if (!Number.isSafeInteger(diamondsRequested) || diamondsRequested < MIN_PAYOUT_DIAMONDS) {
     throw new Error(`الحد الأدنى لسحب أرباح المبدعين هو ${MIN_PAYOUT_DIAMONDS} ماسة.`);
   }
-  const cleanDest = destination.trim();
-  if (cleanDest.length < 4) {
+  const destination = params.destination.trim();
+  if (destination.length < 4 || destination.length > 140) {
     throw new Error('يرجى إدخال رقم المحفظة أو الحساب البنكي بشكل صحيح.');
   }
-
-  const amountNxc = Math.max(1, Math.round(cleanDiamonds / DIAMOND_PER_NXC));
-  const amountEgp = Math.round((cleanDiamonds / 100) * EGP_PER_100_DIAMONDS * 100) / 100;
-
-  if (session.authMode === 'local_api') {
-    const res = await fetch('/api/v1/wallet/payout', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${session.token || ''}`,
-      },
-      body: JSON.stringify({ diamondsRequested: cleanDiamonds, method, destination: cleanDest }),
-    });
-    const data = await res.json();
-    if (!res.ok) throw new Error(data.error || 'تعذر إرسال طلب السحب.');
-    return;
-  }
-
-  try {
-    await runTransaction(db, async (tx) => {
-      const walletRef = doc(db, 'wallets', session.uid);
-      const wSnap = await tx.get(walletRef);
-      if (!wSnap.exists()) throw new Error('المحفظة غير موجودة.');
-
-      const curDiamonds = Number(wSnap.data().earningsDiamonds || 0);
-      const curWithdrawn = Number(wSnap.data().withdrawnNxc || 0);
-      if (curDiamonds < cleanDiamonds) {
-        throw new Error(`رصيد الماسات غير كافٍ. المتاح للسحب حالياً ${curDiamonds} 💎.`);
-      }
-
-      tx.update(walletRef, {
-        earningsDiamonds: curDiamonds - cleanDiamonds,
-        withdrawnNxc: curWithdrawn + amountNxc,
-        updatedAt: serverTimestamp(),
-      });
-
-      const payoutRef = doc(collection(db, 'payout_requests'));
-      tx.set(payoutRef, {
-        uid: session.uid,
-        username: session.profile.username,
-        displayName: session.profile.displayName,
-        diamondsRequested: cleanDiamonds,
-        amountNxc,
-        amountEgp,
-        method,
-        destination: cleanDest.slice(0, 140),
-        status: 'pending',
-        createdAt: serverTimestamp(),
-      });
-
-      tx.set(doc(collection(db, 'wallet_transactions')), {
-        uid: session.uid,
-        type: 'creator_payout',
-        amountNxc,
-        direction: 'debit',
-        referenceId: payoutRef.id,
-        idempotencyKey: `payout_${session.uid}_${Date.now()}`,
-        note: `طلب سحب أرباح ${cleanDiamonds} 💎 (${amountEgp} EGP) عبر ${method}`,
-        createdAt: serverTimestamp(),
-      });
-    });
-  } catch (err) {
-    if (err instanceof Error && (err.message.includes('كافٍ') || err.message.includes('الأدنى'))) {
-      throw err;
-    }
-    handleFirestoreError(err, OperationType.WRITE, 'payout_requests');
-  }
+  await submitCreatorPayout({
+    diamondsRequested,
+    method: params.method,
+    destination,
+    idempotencyKey: crypto.randomUUID(),
+  });
 }
 
 export async function fetchPayoutRequests(
@@ -2783,71 +2723,15 @@ export async function fetchPayoutRequests(
 export async function reviewPayoutRequestAtomic(
   reqItem: NoxPayoutRequest,
   nextStatus: 'approved' | 'paid' | 'rejected',
-  adminUid: string,
-  adminEmail: string,
+  _adminUid: string,
+  _adminEmail: string,
   note: string,
 ): Promise<void> {
-  try {
-    await runTransaction(db, async (tx) => {
-      const reqRef = doc(db, 'payout_requests', reqItem.id);
-      const reqSnap = await tx.get(reqRef);
-      if (!reqSnap.exists()) throw new Error('طلب السحب غير موجود.');
-      const currentStatus = reqSnap.data().status;
-      if (currentStatus === 'paid' || currentStatus === 'rejected') {
-        throw new Error('تم إغلاق طلب السحب مسبقاً.');
-      }
-
-      if (nextStatus === 'rejected') {
-        const walletRef = doc(db, 'wallets', reqItem.uid);
-        const wSnap = await tx.get(walletRef);
-        if (wSnap.exists()) {
-          tx.update(walletRef, {
-            earningsDiamonds: Number(wSnap.data().earningsDiamonds || 0) + reqItem.diamondsRequested,
-            withdrawnNxc: Math.max(0, Number(wSnap.data().withdrawnNxc || 0) - reqItem.amountNxc),
-            updatedAt: serverTimestamp(),
-          });
-        }
-      }
-
-      tx.update(reqRef, {
-        status: nextStatus,
-        reviewedBy: adminUid,
-        reviewNote: note || (nextStatus === 'rejected' ? 'مرفوض' : 'تمت المراجعة المالية'),
-        reviewedAt: serverTimestamp(),
-      });
-
-      tx.set(doc(collection(db, 'admin_audit_logs')), {
-        adminUid,
-        adminEmail,
-        action: `PAYOUT_${nextStatus.toUpperCase()}`,
-        targetType: 'payout_requests',
-        targetId: reqItem.id,
-        details: `${nextStatus}: ${reqItem.diamondsRequested} 💎 (${reqItem.amountEgp} EGP) لـ @${reqItem.username}`,
-        createdAt: serverTimestamp(),
-      });
-    });
-
-    await addDoc(collection(db, 'notifications'), {
-      recipientUid: reqItem.uid,
-      actorUid: adminUid,
-      actorName: 'إدارة أرباح NOX',
-      type: 'admin',
-      title:
-        nextStatus === 'paid'
-          ? 'تم تحويل أرباحك بنجاح'
-          : nextStatus === 'approved'
-          ? 'تمت الموافقة على طلب السحب'
-          : 'تم رفض طلب السحب وإرجاع الماسات',
-      body: `طلب سحب ${reqItem.diamondsRequested} 💎 (${reqItem.amountEgp} EGP).`,
-      targetModule: 'wallet',
-      targetId: reqItem.id,
-      read: false,
-      createdAt: serverTimestamp(),
-    });
-  } catch (err) {
-    if (err instanceof Error && err.message.includes('مسبقاً')) throw err;
-    handleFirestoreError(err, OperationType.WRITE, `payout_requests/${reqItem.id}`);
-  }
+  await reviewCreatorPayout({
+    requestId: reqItem.id,
+    status: nextStatus,
+    reviewNote: note,
+  });
 }
 
 export async function adminSetUserVipTier(

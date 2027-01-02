@@ -6,6 +6,7 @@ import { getClientAuthToken } from '../services/noxData';
 type Props = { session: NoxSessionUser; walletBalanceNxc?: number; onRefreshWallet: () => void; onExit: () => void };
 
 export function RandomVideoModule({ session, walletBalanceNxc = 0, onRefreshWallet, onExit }: Props) {
+  const RANDOM_VIDEO_ENABLED = false;
   const [preference, setPreference] = useState<NoxGender>('female');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('اختار تفضيلك ثم ابدأ البحث عن مكالمة عشوائية.');
@@ -13,6 +14,7 @@ export function RandomVideoModule({ session, walletBalanceNxc = 0, onRefreshWall
   const [micReady, setMicReady] = useState(false);
 
   const startSearch = async () => {
+    if (!RANDOM_VIDEO_ENABLED) { setNotice('خدمة الفيديو العشوائي غير مفعّلة بعد. لم يتم خصم أي NXC.'); return; }
     if (busy) return;
     if (walletBalanceNxc < 50) { setNotice('رصيدك أقل من 50 NXC. اشحن محفظتك ثم حاول مرة أخرى.'); return; }
     setBusy(true);
@@ -52,13 +54,13 @@ export function RandomVideoModule({ session, walletBalanceNxc = 0, onRefreshWall
           <p className="mt-3 text-xs text-white/40">معاينة عناصر التحكم فقط — لم يتم فتح الكاميرا أو الميكروفون.</p>
         </section>
         <section className="space-y-4 rounded-3xl border border-white/10 bg-white/[.04] p-5">
-          <div><div className="text-sm font-bold">هتكلم مين؟</div><p className="mt-1 text-xs text-white/50">كل ضغطة بحث بالنوع المختار تكلف 50 NXC.</p></div>
+          <div><div className="text-sm font-bold">هتكلم مين؟</div><p className="mt-1 text-xs text-white/50">التكلفة المخططة 50 NXC لكل بحث، لكن الخدمة متوقفة حتى اكتمال الربط الآمن.</p></div>
           <div className="grid grid-cols-2 gap-3">
             <button onClick={()=>setPreference('female')} className={`rounded-2xl border p-4 text-center transition ${preference==='female'?'border-pink-400 bg-pink-500/15':'border-white/10 bg-black/20'}`}><div className="text-2xl">👩</div><b className="mt-2 block">بنت</b></button>
             <button onClick={()=>setPreference('male')} className={`rounded-2xl border p-4 text-center transition ${preference==='male'?'border-sky-400 bg-sky-500/15':'border-white/10 bg-black/20'}`}><div className="text-2xl">👨</div><b className="mt-2 block">ولد</b></button>
           </div>
-          <div className="rounded-2xl border border-amber-300/20 bg-amber-300/5 p-3 text-sm"><div className="flex items-center justify-between"><span className="text-white/60">تكلفة البحث</span><b className="text-amber-200">50 NXC / ضغطة</b></div><div className="mt-1 flex items-center justify-between"><span className="text-white/60">الرصيد الحالي</span><b>{walletBalanceNxc} NXC</b></div></div>
-          <button disabled={busy} onClick={startSearch} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-pink-500 font-bold shadow-lg shadow-fuchsia-900/30 disabled:opacity-50"><RefreshCw size={18} className={busy?'animate-spin':''}/> ابدأ البحث — 50 NXC</button>
+          <div className="rounded-2xl border border-amber-300/20 bg-amber-300/5 p-3 text-sm"><div className="flex items-center justify-between"><span className="text-white/60">التكلفة المخططة</span><b className="text-amber-200">50 NXC / ضغطة</b></div><div className="mt-1 flex items-center justify-between"><span className="text-white/60">الرصيد الحالي</span><b>{walletBalanceNxc} NXC</b></div></div>
+          <button disabled={!RANDOM_VIDEO_ENABLED || busy} onClick={startSearch} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-2xl bg-gradient-to-r from-fuchsia-600 to-pink-500 font-bold shadow-lg shadow-fuchsia-900/30 disabled:opacity-50"><RefreshCw size={18} className={busy?'animate-spin':''}/> البحث غير متاح حالياً — لن يتم الخصم</button>
           <div className="min-h-16 rounded-2xl border border-white/10 bg-black/20 p-3 text-sm leading-6 text-white/70" role="status">{notice}</div>
           <div className="flex flex-wrap gap-2 text-xs text-white/50"><span className="inline-flex items-center gap-1"><ShieldCheck size={14}/> إبلاغ وحظر</span><span className="inline-flex items-center gap-1"><SkipForward size={14}/> التالي</span><span className="inline-flex items-center gap-1"><Flag size={14}/> إنهاء المكالمة</span></div>
         </section>

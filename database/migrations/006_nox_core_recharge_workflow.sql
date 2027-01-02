@@ -207,6 +207,8 @@ DECLARE
   v_request nox_core.recharge_requests%ROWTYPE;
   v_wallet nox_core.wallets%ROWTYPE;
   v_tx_id uuid;
+  v_first_bonus bigint := 0;
+  v_credit_nxc bigint;
 BEGIN
   IF p_request_id IS NULL OR p_decision NOT IN ('approve','reject')
      OR p_admin_firebase_uid IS NULL OR char_length(p_admin_firebase_uid) NOT BETWEEN 1 AND 128
@@ -232,28 +234,36 @@ BEGIN
     END IF;
     SELECT * INTO STRICT v_wallet FROM nox_core.wallets
      WHERE user_id=v_request.user_id FOR UPDATE;
-    IF v_wallet.balance_nxc > 9223372036854775807-v_request.total_nxc
-       OR v_wallet.total_earned_nxc > 9223372036854775807-v_request.total_nxc THEN
+    -- Award the first-recharge bonus only at successful approval, so rejected or
+    -- concurrent pending requests cannot consume or duplicate the one-time bonus.
+    IF v_wallet.first_recharge_at IS NULL THEN
+      v_first_bonus := v_request.base_nxc;
+    END IF;
+    v_credit_nxc := v_request.base_nxc + v_request.package_bonus_nxc + v_first_bonus;
+    IF v_wallet.balance_nxc > 9223372036854775807-v_credit_nxc
+       OR v_wallet.total_earned_nxc > 9223372036854775807-v_credit_nxc THEN
       RAISE EXCEPTION 'wallet_balance_overflow' USING ERRCODE='22003';
     END IF;
     INSERT INTO nox_core.wallet_transactions(
       user_id,type,amount_nxc,direction,reference_id,idempotency_key,note
     ) VALUES (
-      v_request.user_id,'recharge',v_request.total_nxc,'credit',v_request.id::text,
+      v_request.user_id,'recharge',v_credit_nxc,'credit',v_request.id::text,
       'recharge:'||v_request.id::text,'Approved manual recharge '||v_request.package_id
     ) RETURNING id INTO v_tx_id;
     UPDATE nox_core.wallets SET
-      balance_nxc=balance_nxc+v_request.total_nxc,
-      total_earned_nxc=total_earned_nxc+v_request.total_nxc,
+      balance_nxc=balance_nxc+v_credit_nxc,
+      total_earned_nxc=total_earned_nxc+v_credit_nxc,
       first_recharge_at=COALESCE(first_recharge_at,now()),
       updated_at=now()
     WHERE user_id=v_request.user_id;
     UPDATE nox_core.recharge_requests SET status='approved',
+      first_recharge_bonus_nxc=v_first_bonus,total_nxc=v_credit_nxc,
       reviewed_by_firebase_uid=p_admin_firebase_uid,
       admin_note=NULLIF(btrim(p_admin_note),''),reviewed_at=now(),credited_at=now()
     WHERE id=p_request_id;
     RETURN jsonb_build_object('ok',true,'duplicate',false,'status','approved',
-      'requestId',p_request_id,'transactionId',v_tx_id,'creditedNxc',v_request.total_nxc);
+      'requestId',p_request_id,'transactionId',v_tx_id,'creditedNxc',v_credit_nxc,
+      'firstRechargeBonusNxc',v_first_bonus);
   END IF;
 
   UPDATE nox_core.recharge_requests SET status='rejected',

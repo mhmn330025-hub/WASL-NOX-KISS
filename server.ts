@@ -2285,7 +2285,7 @@ app.post('/api/v1/wallet/unlock-video', requireLocalAuth, (req: AuthedRequest, r
   });
 });
 
-app.get('/api/v1/nxc-wallet/transactions', requireLocalAuth, (req: AuthedRequest, res: Response) => {
+app.get('/api/v1/wallet/transactions', requireLocalAuth, (req: AuthedRequest, res: Response) => {
   const account = req.account!;
   const transactions = localWalletTxLedger
     .filter((tx) => tx.uid === account.uid)

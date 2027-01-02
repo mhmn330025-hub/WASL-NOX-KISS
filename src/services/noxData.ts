@@ -3580,3 +3580,166 @@ export async function updateStoreOrderStatus(
     updatedAt: serverTimestamp(),
   });
 }
+
+
+// Notifications and moderation APIs
+export async function fetchMyNotifications(uid: string): Promise<NoxNotification[]> {
+  const snap = await getDocs(query(
+    collection(db, 'notifications'),
+    where('recipientUid', '==', uid),
+    orderBy('createdAt', 'desc'),
+    limit(50),
+  ));
+  return snap.docs.map((item) => {
+    const data = item.data();
+    return {
+      id: item.id,
+      recipientUid: String(data.recipientUid || ''),
+      actorUid: data.actorUid ? String(data.actorUid) : undefined,
+      actorName: data.actorName ? String(data.actorName) : undefined,
+      type: data.type as NoxNotification['type'],
+      title: String(data.title || ''),
+      body: data.body ? String(data.body) : undefined,
+      targetModule: data.targetModule ? String(data.targetModule) : undefined,
+      targetId: data.targetId ? String(data.targetId) : undefined,
+      read: Boolean(data.read),
+      createdAt: toIso(data.createdAt),
+    };
+  });
+}
+
+export async function markNotificationRead(notificationId: string): Promise<void> {
+  await updateDoc(doc(db, 'notifications', notificationId), { read: true });
+}
+
+export async function submitReport(
+  reporterUid: string,
+  targetType: NoxReport['targetType'],
+  targetId: string,
+  reason: string,
+): Promise<void> {
+  const cleanTarget = targetId.trim().slice(0, 128);
+  const cleanReason = reason.trim().slice(0, 500);
+  if (!reporterUid || !cleanTarget || !cleanReason) throw new Error('بيانات البلاغ غير مكتملة.');
+  await addDoc(collection(db, 'moderation_reports'), {
+    reporterUid,
+    targetType,
+    targetId: cleanTarget,
+    reason: cleanReason,
+    status: 'open',
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function fetchReportsForAdmin(): Promise<NoxReport[]> {
+  const snap = await getDocs(query(collection(db, 'moderation_reports'), orderBy('createdAt', 'desc'), limit(100)));
+  return snap.docs.map((item) => {
+    const data = item.data();
+    return {
+      id: item.id,
+      reporterUid: String(data.reporterUid || ''),
+      targetType: data.targetType as NoxReport['targetType'],
+      targetId: String(data.targetId || ''),
+      reason: String(data.reason || ''),
+      status: data.status as NoxReport['status'],
+      resolvedBy: data.resolvedBy ? String(data.resolvedBy) : undefined,
+      createdAt: toIso(data.createdAt),
+    };
+  });
+}
+
+export async function resolveReportAdmin(
+  reportId: string,
+  status: 'resolved' | 'dismissed',
+  adminUid: string,
+): Promise<void> {
+  await updateDoc(doc(db, 'moderation_reports', reportId), { status, resolvedBy: adminUid });
+}
+
+export async function fetchAuditLogsForAdmin(): Promise<NoxAuditLog[]> {
+  const snap = await getDocs(query(collection(db, 'admin_audit_logs'), orderBy('createdAt', 'desc'), limit(100)));
+  return snap.docs.map((item) => {
+    const data = item.data();
+    return {
+      id: item.id,
+      adminUid: String(data.adminUid || ''),
+      adminEmail: data.adminEmail ? String(data.adminEmail) : undefined,
+      action: String(data.action || ''),
+      targetType: data.targetType ? String(data.targetType) : undefined,
+      targetId: data.targetId ? String(data.targetId) : undefined,
+      details: data.details ? String(data.details) : undefined,
+      createdAt: toIso(data.createdAt),
+    };
+  });
+}
+
+// Administrative catalog/profile writes are protected by the server-managed admin claim
+// and the matching Firestore rules; no client-supplied email is treated as authority.
+export async function rejectRechargeRequest(
+  request: NoxRechargeRequest,
+  _adminUid: string,
+  _adminEmail: string,
+  reviewNote: string,
+): Promise<void> {
+  await reviewOrangeCashRecharge({ requestId: request.id, decision: 'reject', reviewNote });
+}
+
+export async function adminToggleUserStatus(
+  _adminUid: string,
+  _adminEmail: string,
+  user: NoxUserPublic,
+  field: 'verified' | 'isBanned',
+): Promise<void> {
+  await updateDoc(doc(db, 'users_public', user.uid), {
+    [field]: !user[field],
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function adminUpsertGift(
+  _adminUid: string,
+  _adminEmail: string,
+  gift: NoxGiftItem,
+): Promise<void> {
+  await setDoc(doc(db, 'gifts', gift.id), { ...gift, updatedAt: serverTimestamp() });
+}
+
+export async function adminUpsertPackage(
+  _adminUid: string,
+  _adminEmail: string,
+  pkg: NoxPackage,
+): Promise<void> {
+  await setDoc(doc(db, 'nxc_packages', pkg.id), { ...pkg, updatedAt: serverTimestamp() });
+}
+
+export async function adminSaveSystemSettings(
+  _adminUid: string,
+  _adminEmail: string,
+  settings: Omit<NoxSystemSettings, 'id' | 'updatedAt' | 'updatedBy'>,
+): Promise<void> {
+  await setDoc(doc(db, 'system_settings', 'global'), {
+    ...settings,
+    updatedBy: auth.currentUser?.uid || '',
+    updatedAt: serverTimestamp(),
+  }, { merge: true });
+}
+
+// Monetized avatar/VIP actions remain deliberately fail-closed until their
+// trusted callable endpoints and transaction tests are implemented.
+export async function equipAvatarFrame(_session: NoxSessionUser, _frameId: string): Promise<void> {
+  throw new Error('تفعيل الإطارات متوقف مؤقتاً لحين اكتمال المعالجة الخادمية الآمنة.');
+}
+
+export async function purchaseAvatarFrameAtomic(
+  _session: NoxSessionUser,
+  _frameId: string,
+): Promise<{ ownedFrames: string[]; activeFrame: string }> {
+  throw new Error('شراء الإطارات متوقف مؤقتاً لحين اكتمال المعالجة الخادمية الآمنة.');
+}
+
+export async function upgradeVipTierAtomic(
+  _session: NoxSessionUser,
+  _tier: number,
+): Promise<{ vipTier: number; ownedFrames: string[]; activeFrame: string }> {
+  throw new Error('ترقية VIP متوقفة مؤقتاً لحين اكتمال المعالجة الخادمية الآمنة.');
+}

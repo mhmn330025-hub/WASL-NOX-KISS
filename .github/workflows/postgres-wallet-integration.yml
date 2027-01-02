@@ -62,3 +62,5 @@ jobs:
           done
       - name: Test wallet, gift, recharge, and idempotency invariants
         run: psql -v ON_ERROR_STOP=1 -f tests/postgres-wallet.integration.sql
+      - name: Test concurrent first-recharge approvals
+        run: bash tests/postgres-wallet-concurrency.sh

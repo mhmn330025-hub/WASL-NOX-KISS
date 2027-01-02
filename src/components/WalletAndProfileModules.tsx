@@ -578,7 +578,7 @@ export function WalletModule({
                   مركز أرباح المبدع والسحب النقدي
                 </h2>
                 <p className="text-xs text-[var(--nox-muted)] mt-1">
-                  كل هدية تستلمها في البث أو المحادثات أو الغرف تحوّل تلقائياً إلى ماسات قابلة للسحب.
+                  تُسجَّل الهدايا في محفظة NXC الموحدة. تحويلها إلى ماسات والسحب النقدي غير متاحين حتى اعتماد نظام التحويل.
                 </p>
               </div>
               <span className="text-xs font-mono-num font-bold text-sky-500">
@@ -587,22 +587,12 @@ export function WalletModule({
             </div>
 
             <div className="p-4 rounded-2xl bg-[var(--nox-bg)] border border-[var(--nox-border)] space-y-2.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-[var(--nox-muted)]">رصيدك الحالي من الماسات:</span>
-                <span className="font-bold font-mono-num text-sky-400 text-base">
-                  {currentDiamonds.toLocaleString()} 💎
-                </span>
+              <div className="text-xs font-bold text-sky-400">
+                رصيد الماسات غير مفعّل حالياً
               </div>
-              <div className="h-2 w-full rounded-full bg-[var(--nox-surface)] overflow-hidden">
-                <div
-                  className="h-full bg-gradient-to-r from-sky-400 via-cyan-400 to-emerald-400 rounded-full transition-all"
-                  style={{ width: `${payoutProgressPct}%` }}
-                />
-              </div>
-              <div className="flex items-center justify-between text-[11px] text-[var(--nox-muted)] font-mono-num">
-                <span>الحد الأدنى للسحب: {MIN_PAYOUT_DIAMONDS} 💎</span>
-                <span>إجمالي المسحوب سابقاً: {wallet?.withdrawnNxc ?? 0} NXC</span>
-              </div>
+              <p className="text-[11px] leading-5 text-[var(--nox-muted)]">
+                لن يتم عرض رصيد أو قيمة سحب تقديرية قبل ربط تحويل الهدايا وسجل السحب بالمحفظة الموحدة.
+              </p>
             </div>
 
             <form onSubmit={(event) => event.preventDefault()} className="space-y-3">

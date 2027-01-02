@@ -764,7 +764,7 @@ function ensureSeedKissRooms() {
   });
   const rBottle: KissRoom = {
     id: 'nox-kiss-bottle-01',
-    title: 'غرفة دوران الزجاجة الرئيسية #1 ⚡',
+    title: 'غرفة NOX الرئيسية #1 ⚡',
     gameType: 'bottle_spin',
     visibility: 'public',
     hostUid: 'system-host',
@@ -799,7 +799,7 @@ function ensureSeedKissRooms() {
   };
   const r1: KissRoom = {
     id: 'nox-kiss-bottle-02',
-    title: 'غرفة كاندي بوب — دوران الزجاجة #2 🍬',
+    title: 'غرفة كاندي بوب #2 🍬',
     gameType: 'bottle_spin',
     visibility: 'public',
     hostUid: 'system-host',
@@ -834,7 +834,7 @@ function ensureSeedKissRooms() {
   };
   const r2: KissRoom = {
     id: 'nox-kiss-bottle-03',
-    title: 'غرفة غروب الفرح — دوران الزجاجة #3 🪩',
+    title: 'غرفة غروب الفرح #3 🪩',
     gameType: 'bottle_spin',
     visibility: 'public',
     hostUid: 'system-host',
@@ -3812,7 +3812,7 @@ app.post('/api/v1/kiss/rooms', async (req: Request, res: Response) => {
     players: new Map(),
     roomChat: [],
     eventsLog: [
-      { id: crypto.randomUUID(), text: `تم إنشاء غرفة دوران الزجاجة: ${title.trim()}`, createdAt: new Date().toISOString() },
+      { id: crypto.randomUUID(), text: `تم إنشاء غرفة NOX عادية: ${title.trim()}`, createdAt: new Date().toISOString() },
     ],
     createdAt: new Date().toISOString(),
   };
@@ -4584,19 +4584,7 @@ wss.on('connection', (ws) => {
         ws.send(JSON.stringify({ event: 'kiss:error', error: 'الغرفة غير موجودة.' }));
         return;
       }
-      const registeredAcc = accountsByUid.get(meta.uid);
-      // Never trust ageVerified18 supplied by a WebSocket client. Firebase users do not
-      // yet have a server-verified, immutable age record in this service, so fail closed.
-      const isAdultServer = registeredAcc ? registeredAcc.calculatedAge >= 18 : false;
-      if (room.gameType === 'bottle_spin' && !isAdultServer) {
-        ws.send(
-          JSON.stringify({
-            event: 'kiss:error',
-            error: 'عذراً، غرف دوران الزجاجة (18+) مخصصة للبالغين فقط بناءً على العمر المسجل.',
-          }),
-        );
-        return;
-      }
+      // NOX KISS rooms are standard social rooms; no age gate applies.
       if (room.kickedUids.has(meta.uid)) {
         ws.send(JSON.stringify({ event: 'kiss:error', error: 'تم إخراجك من هذه الغرفة بواسطة المضيف.' }));
         return;

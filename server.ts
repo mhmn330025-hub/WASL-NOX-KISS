@@ -902,6 +902,15 @@ app.get('/api/v1/nox-id/check', (req: Request, res: Response) => {
   });
 });
 
+// Firebase Authentication is the only supported identity provider.
+// Disable the legacy process-memory auth/profile API and its synthetic wallet grants.
+app.use('/api/v1/auth', (_req: Request, res: Response) => {
+  res.status(410).json({
+    code: 'LEGACY_LOCAL_AUTH_DISABLED',
+    error: 'تسجيل الدخول المحلي القديم متوقف. استخدم تسجيل الدخول بحساب Firebase.',
+  });
+});
+
 app.post('/api/v1/auth/register', (req: Request, res: Response) => {
   const clientIp = req.ip || 'unknown';
   if (!checkRateLimit(`reg:${clientIp}`, 20, 60_000)) {

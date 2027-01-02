@@ -746,3 +746,67 @@ export const purchaseNoxStoreProduct = onCall(
     });
   },
 );
+
+
+function levelFromXp(totalXp: number): number {
+  let level = 1;
+  let threshold = 0;
+  while (level < 200) {
+    threshold += 100 + (level - 1) * 40;
+    if (totalXp < threshold) break;
+    level += 1;
+  }
+  return level;
+}
+
+export const claimNoxDailyCheckin = onCall(
+  { region: 'us-central1', maxInstances: 20 },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
+    const today = new Date();
+    const todayKey = today.toISOString().slice(0, 10);
+    const yesterday = new Date(today.getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    const stateRef = firestore.collection('reward_state').doc(uid);
+    const walletRef = firestore.collection('wallets').doc(uid);
+    const profileRef = firestore.collection('users_public').doc(uid);
+    const claimId = uid + '_checkin_' + todayKey;
+    const claimRef = firestore.collection('reward_claims').doc(claimId);
+    const ledgerRef = firestore.collection('wallet_transactions').doc('daily_checkin_' + operationDocId(uid, todayKey));
+    return firestore.runTransaction(async (tx) => {
+      const [state, wallet, profile, claim] = await Promise.all([
+        tx.get(stateRef), tx.get(walletRef), tx.get(profileRef), tx.get(claimRef),
+      ]);
+      if (claim.exists) throw new HttpsError('already-exists', 'تم استلام مكافأة اليوم بالفعل.');
+      if (!wallet.exists || !profile.exists) throw new HttpsError('failed-precondition', 'المحفظة أو الملف الشخصي غير مهيأ.');
+      const previous = state.exists ? state.data()! : {};
+      if (previous.lastCheckinDateKey === todayKey) throw new HttpsError('already-exists', 'تم استلام مكافأة اليوم بالفعل.');
+      const streakCount = previous.lastCheckinDateKey === yesterday ? safeWalletAmount(previous.streakCount || 0) + 1 : 1;
+      const amountNxc = 50;
+      const xpAwarded = 25;
+      const walletData = wallet.data()!;
+      const balance = safeWalletAmount(walletData.balanceNxc);
+      const earned = safeWalletAmount(walletData.totalEarnedNxc);
+      const profileData = profile.data()!;
+      const xp = safeWalletAmount(profileData.xp || 0);
+      const nextXp = xp + xpAwarded;
+      if (!Number.isSafeInteger(balance + amountNxc) || !Number.isSafeInteger(earned + amountNxc) || !Number.isSafeInteger(nextXp)) {
+        throw new HttpsError('failed-precondition', 'تجاوزت المكافأة الحد الآمن للرصيد.');
+      }
+      const now = FieldValue.serverTimestamp();
+      const nextLevel = Math.max(safeWalletAmount(profileData.level || 1), levelFromXp(nextXp));
+      tx.update(walletRef, { balanceNxc: balance + amountNxc, totalEarnedNxc: earned + amountNxc, updatedAt: now });
+      tx.update(profileRef, { xp: nextXp, level: nextLevel, updatedAt: now });
+      tx.create(claimRef, { uid, category: 'checkin', claimKey: 'checkin_' + todayKey, amountNxc, xpAwarded, streakDay: Math.min(30, streakCount), note: 'هدية التطبيق اليومية · 50 عملة نوكس', createdAt: now });
+      tx.create(ledgerRef, { uid, type: 'game_reward', amountNxc, direction: 'credit', referenceId: claimId, idempotencyKey: 'daily_checkin:' + uid + ':' + todayKey, note: 'هدية التطبيق اليومية · 50 عملة نوكس', createdAt: now });
+      tx.set(stateRef, { uid, lastCheckinDateKey: todayKey, streakCount, updatedAt: now }, { merge: true });
+      return {
+        ok: true, category: 'checkin', claimKey: 'checkin_' + todayKey,
+        amountNxc, xpAwarded, streakDay: Math.min(30, streakCount),
+        note: 'هدية التطبيق اليومية · 50 عملة نوكس',
+        balanceNxc: balance + amountNxc, xp: nextXp, level: nextLevel,
+        snapshot: { todayKey, streakCount, checkedInToday: true, questProgress: {}, claimedQuestIds: [], freeWheelUsedToday: false, arcadeWinsToday: 0 },
+      };
+    });
+  },
+);

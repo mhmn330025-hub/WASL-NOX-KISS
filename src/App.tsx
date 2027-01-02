@@ -363,46 +363,20 @@ function NoxShell() {
   const loadWorkspaceData = useCallback(
     async (
       sess: NoxSessionUser,
-      options?: { skipDirectFirestore?: boolean; fallbackWallet?: NoxWallet | null },
+      options?: { skipDirectFirestore?: boolean },
     ) => {
-      if (options?.fallbackWallet) {
-        setWallet(options.fallbackWallet);
-      }
       if (sess.authMode !== 'firebase') {
-        if (sess.token) {
-          try {
-            const res = await fetch('/api/v1/wallet/transactions', {
-              headers: { Authorization: `Bearer ${sess.token}` },
-            });
-            if (res.ok) {
-              const data = await res.json();
-              if (typeof data.balanceNxc === 'number' && Number.isFinite(data.balanceNxc)) {
-                setWallet({
-                  uid: sess.uid,
-                  balanceNxc: data.balanceNxc,
-                  totalEarnedNxc: typeof data.totalEarnedNxc === 'number' ? data.totalEarnedNxc : 0,
-                  totalSpentNxc: typeof data.totalSpentNxc === 'number' ? data.totalSpentNxc : 0,
-                  earningsDiamonds: typeof data.earningsDiamonds === 'number' ? data.earningsDiamonds : 0,
-                  withdrawnNxc: typeof data.withdrawnNxc === 'number' ? data.withdrawnNxc : 0,
-                  updatedAt: new Date().toISOString(),
-                });
-              }
-              if (Array.isArray(data.transactions)) {
-                setTransactions(data.transactions);
-              }
-            }
-          } catch {
-            // fallback below
-          }
-        }
-        // Never fabricate a wallet balance when the backend did not return one.
+        // Firebase Authentication is the only supported identity source.
+        setWallet(null);
+        setTransactions([]);
         void fetchDailyRewardsState(sess).then((snap) => setRewardsSnapshot(snap));
         return;
       }
 
       if (options?.skipDirectFirestore) {
-        if (options?.fallbackWallet) setWallet(options.fallbackWallet);
-        // A missing wallet remains unavailable; do not display a made-up opening balance.
+        // Offline profile fallback never falls back to a legacy Firestore wallet.
+        setWallet(null);
+        setTransactions([]);
         void fetchDailyRewardsState(sess).then((snap) => setRewardsSnapshot(snap));
         return;
       }
@@ -517,7 +491,6 @@ function NoxShell() {
         }
         await loadWorkspaceData(nextSession, {
           skipDirectFirestore: Boolean(synced.offlineFallback),
-          fallbackWallet: synced.walletFallback,
         });
       } catch (err) {
         if (isFirestoreOfflineError(err)) {

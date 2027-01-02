@@ -1691,7 +1691,7 @@ function issueServerAgoraToken(params: {
     : undefined;
 
   if (!route || !project) {
-    const selected = selectBalancedAgoraProject() || Array.from(agoraProjects.values())[0];
+    const selected = selectBalancedAgoraProject();
     if (!selected) return null;
     project = selected;
     project.activeSessions += 1;
@@ -1703,7 +1703,9 @@ function issueServerAgoraToken(params: {
       projectName: project.name,
       appId: project.appId,
       uid: params.uid,
-      rtcMode: project.appCertificate && !project.appId.startsWith('nox_pool_') ? 'agora_rtc' : 'webrtc_room_sync',
+      // This gateway currently signs an internal session envelope, not an Agora AccessToken.
+      // Keep the advertised mode on room-state sync until the official RTC token provider and client SDK are integrated.
+      rtcMode: 'webrtc_room_sync',
       participantsCount: 1,
       createdAt: now.toISOString(),
       lastRenewedAt: now.toISOString(),
@@ -1717,8 +1719,9 @@ function issueServerAgoraToken(params: {
   project.totalTokensIssued += 1;
 
   // Signed server token envelope (HMAC-SHA256 using server-only certificate or ephemeral gateway key; secret NEVER leaves backend)
-  const signingSecret =
-    project.appCertificate || process.env.SESSION_SIGNING_KEY || 'nox-gateway-ephemeral-secret';
+  // Never issue a session envelope with a predictable development fallback secret.
+  const signingSecret = process.env.SESSION_SIGNING_KEY;
+  if (!signingSecret) return null;
   const payload = `${project.appId}:${cleanChannel}:${params.uid}:${params.role || 'publisher'}:${expiresAt}`;
   const signature = crypto.createHmac('sha256', signingSecret).update(payload).digest('base64url');
   const token = `007${Buffer.from(payload).toString('base64url')}.${signature}`;
@@ -1732,7 +1735,7 @@ function issueServerAgoraToken(params: {
     projectName: project.name,
     appId: project.appId,
     rtcMode: route.rtcMode,
-    agoraConfigured: Boolean(project.appCertificate && !project.appId.startsWith('nox_pool_')),
+    agoraConfigured: false,
     expiresAt,
     issuedAt: now.toISOString(),
   };

@@ -142,3 +142,18 @@ test('legacy in-memory reward and store mutation routes are blocked before their
     'store order guard must precede any legacy order handler');
   assert.match(source.slice(guard, rewardHandler), /res\.status\(503\)/);
 });
+
+test('live gateway does not mint tokens with a predictable secret or claim RTC readiness', async () => {
+  const server = await read('server.ts');
+  const start = server.indexOf('function issueServerAgoraToken(');
+  const end = server.indexOf("\napp.get('/api/v1/agora/projects'", start);
+  assert.notEqual(start, -1);
+  assert.notEqual(end, -1);
+  const block = server.slice(start, end);
+  assert.match(block, /const signingSecret = process\.env\.SESSION_SIGNING_KEY/);
+  assert.match(block, /if \(!signingSecret\) return null/);
+  assert.doesNotMatch(block, /nox-gateway-ephemeral-secret/);
+  assert.match(block, /rtcMode: 'webrtc_room_sync'/);
+  assert.match(block, /agoraConfigured: false/);
+  assert.doesNotMatch(block, /agora_rtc/);
+});

@@ -50,7 +50,6 @@ import {
   type NoxNotification,
 } from './types/nox';
 import {
-  ADMIN_BOOTSTRAP_EMAIL,
   syncFirebaseUserToFirestore,
   fetchMyWallet,
   fetchMyTransactions,
@@ -528,8 +527,7 @@ function NoxShell() {
               .toLowerCase()
               .replace(/[^a-z0-9_]/g, '')
               .slice(0, 24) || `nox_${fbUser.uid.slice(0, 6)}`;
-          const isBootstrapAdmin =
-            fbUser.email === ADMIN_BOOTSTRAP_EMAIL && Boolean(fbUser.emailVerified);
+          const isBootstrapAdmin = false; // Admin access is granted only by trusted server-managed authorization.
           const fallbackSession: NoxSessionUser = {
             authMode: 'firebase',
             uid: fbUser.uid,

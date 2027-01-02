@@ -255,12 +255,24 @@ export const submitCreatorPayout = onCall(
     const requestId = 'po_' + createHash('sha256').update(uid + ':' + idempotencyKey).digest('hex').slice(0, 40);
     const reqRef = firestore.collection('payout_requests').doc(requestId);
     const walletRef = firestore.collection('wallets').doc(uid);
-    const profileSnap = await firestore.collection('users_public').doc(uid).get();
+    const [profileSnap, payoutSettingsSnap] = await Promise.all([
+      firestore.collection('users_public').doc(uid).get(),
+      firestore.collection('system_settings').doc('payout').get(),
+    ]);
     const username = typeof profileSnap.data()?.username === 'string' ? profileSnap.data()!.username : 'member';
     const displayName = typeof profileSnap.data()?.displayName === 'string' ? profileSnap.data()!.displayName : '';
+    const payoutSettings = payoutSettingsSnap.data();
+    const egpPer100Diamonds = payoutSettings?.egpPer100Diamonds;
+    if (payoutSettings?.enabled !== true || typeof egpPer100Diamonds !== 'number' ||
+        !Number.isFinite(egpPer100Diamonds) || egpPer100Diamonds <= 0 || egpPer100Diamonds > 100000) {
+      throw new HttpsError('failed-precondition', 'طلبات السحب متوقفة لحين اعتماد سعر التحويل وتفعيله من إعدادات الإدارة.');
+    }
     const diamondsNumber = diamonds as number;
     const amountNxc = Math.max(1, Math.round(diamondsNumber / 10));
-    const amountEgp = Math.round((diamondsNumber / 100) * 5 * 100) / 100;
+    const amountEgp = Math.round((diamondsNumber / 100) * egpPer100Diamonds * 100) / 100;
+    if (!Number.isFinite(amountEgp) || amountEgp <= 0 || !Number.isSafeInteger(Math.round(amountEgp * 100))) {
+      throw new HttpsError('failed-precondition', 'تعذر حساب قيمة السحب وفق إعدادات التحويل الحالية.');
+    }
 
     return firestore.runTransaction(async (transaction) => {
       const [existing, walletSnap] = await Promise.all([

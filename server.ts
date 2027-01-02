@@ -3729,7 +3729,7 @@ app.post('/api/v1/kiss/rooms', async (req: Request, res: Response) => {
     res.status(429).json({ error: `تم الوصول للحد الأقصى للغرف (${MAX_KISS_ROOMS} غرفة).` });
     return;
   }
-  const { title, visibility, backgroundPreset, maxPlayers } = req.body ?? {};
+  const { title, visibility, backgroundPreset } = req.body ?? {};
   if (typeof title !== 'string' || title.trim().length < 2) {
     res.status(400).json({ error: 'يرجى إدخال عنوان للغرفة.' });
     return;

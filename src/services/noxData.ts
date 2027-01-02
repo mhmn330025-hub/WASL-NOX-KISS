@@ -2240,30 +2240,17 @@ export async function fetchMyTransactions(uid: string): Promise<NoxWalletTx[]> {
   return payload.transactions.map((tx) => ({ ...tx, uid }));
 }
 
-export async function fetchGiftCatalog(includeInactive = false): Promise<NoxGiftItem[]> {
-  try {
-    const q = includeInactive
-      ? query(collection(db, 'gift_catalog'), limit(50))
-      : query(collection(db, 'gift_catalog'), where('active', '==', true), limit(50));
-    const snap = await getDocs(q);
-    if (snap.empty) {
-      return [
-        { id: 'gift_bolt', name: 'شرارة البرق', iconKey: 'zap', priceNxc: 10, xpValue: 15, effectStyle: 'gold_spark', active: true, updatedAt: new Date().toISOString() },
-        { id: 'gift_crown', name: 'تاج نوكس', iconKey: 'crown', priceNxc: 50, xpValue: 75, effectStyle: 'royal_burst', active: true, updatedAt: new Date().toISOString() },
-        { id: 'gift_rocket', name: 'صاروخ البث', iconKey: 'rocket', priceNxc: 150, xpValue: 220, effectStyle: 'meteor_flare', active: true, updatedAt: new Date().toISOString() },
-      ];
-    }
-    return snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        ...(data as Omit<NoxGiftItem, 'id' | 'updatedAt'>),
-        updatedAt: toIso(data.updatedAt),
-      };
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, 'gift_catalog');
-  }
+export async function fetchGiftCatalog(_includeInactive = false): Promise<NoxGiftItem[]> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('يجب تسجيل الدخول لعرض كتالوج الهدايا.');
+  const token = await user.getIdToken();
+  const response = await fetch('/api/v1/nxc-wallet/gifts/catalog', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new Error('كتالوج الهدايا غير متاح من قاعدة البيانات الأساسية.');
+  const payload = await response.json() as { gifts?: NoxGiftItem[] };
+  if (!Array.isArray(payload.gifts)) throw new Error('كتالوج الهدايا المستلم غير صالح.');
+  return payload.gifts;
 }
 
 export async function fetchNxcPackages(includeInactive = false): Promise<NoxPackage[]> {

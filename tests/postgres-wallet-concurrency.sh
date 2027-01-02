@@ -29,6 +29,7 @@ DECLARE
   v_balance bigint;
   v_bonus bigint;
   v_ledger_count integer;
+  v_bonus_count integer;
 BEGIN
   SELECT w.balance_nxc INTO STRICT v_balance
   FROM nox_core.wallets w
@@ -40,16 +41,21 @@ BEGIN
   JOIN nox_core.users u ON u.id=r.user_id
   WHERE u.firebase_uid='ci-concurrent-user' AND r.status='approved';
 
+  SELECT count(*) INTO v_bonus_count
+  FROM nox_core.recharge_requests r
+  JOIN nox_core.users u ON u.id=r.user_id
+  WHERE u.firebase_uid='ci-concurrent-user' AND r.status='approved' AND r.first_recharge_bonus_nxc > 0;
+
   SELECT count(*) INTO v_ledger_count
   FROM nox_core.wallet_transactions tx
   JOIN nox_core.users u ON u.id=tx.user_id
   WHERE u.firebase_uid='ci-concurrent-user' AND tx.type='recharge';
 
-  IF v_bonus <> 5000 THEN
-    RAISE EXCEPTION 'Concurrent first-recharge bonus must be exactly 5000 NXC, got %', v_bonus;
+  IF v_bonus <> 10000 OR v_bonus_count <> 1 THEN
+    RAISE EXCEPTION 'Concurrent first-recharge bonus must be exactly one 10000 NXC grant; sum %, count %', v_bonus, v_bonus_count;
   END IF;
-  IF v_balance <> 25100 THEN
-    RAISE EXCEPTION 'Concurrent recharge balance must be 25100 NXC, got %', v_balance;
+  IF v_balance <> 30100 THEN
+    RAISE EXCEPTION 'Concurrent recharge balance must be 30100 NXC, got %', v_balance;
   END IF;
   IF v_ledger_count <> 2 THEN
     RAISE EXCEPTION 'Expected exactly two recharge ledger entries, got %', v_ledger_count;

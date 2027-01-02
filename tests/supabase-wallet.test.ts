@@ -190,10 +190,11 @@ test('recharge request adapter rejects invalid amounts and transfer references',
 
 test('recharge review adapter calls the privileged atomic review RPC', async () => {
   const { reviewNoxRechargeRequest } = await import('../server/integrations/supabaseWallet.js');
-  const mock=mockFetch({ok:true,duplicate:false,status:'approved',requestId:'123e4567-e89b-42d3-a456-426614174000',creditedNxc:33000});
+  const mock=mockFetch({ok:true,duplicate:false,status:'approved',requestId:'123e4567-e89b-42d3-a456-426614174000',creditedNxc:63000,firstRechargeBonusNxc:30000});
   const result=await reviewNoxRechargeRequest(
     '123e4567-e89b-42d3-a456-426614174000','approve','admin-firebase-uid',undefined,env,{fetcher:mock.fetcher}
   );
-  assert.equal(result.creditedNxc,33000);
+  assert.equal(result.creditedNxc,63000);
+  assert.equal(result.firstRechargeBonusNxc,30000);
   assert.equal(mock.url,'https://example.supabase.co/rest/v1/rpc/nox_review_recharge_request');
 });

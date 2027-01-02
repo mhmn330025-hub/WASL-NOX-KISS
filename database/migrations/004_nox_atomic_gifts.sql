@@ -133,12 +133,13 @@ BEGIN
     RAISE EXCEPTION 'Wallet amount overflow' USING ERRCODE = '22003';
   END IF;
 
+  v_tx_id := gen_random_uuid();
   INSERT INTO nox_core.wallet_transactions(
-    user_id, type, amount_nxc, direction, idempotency_key, request_hash, note
+    id, user_id, type, amount_nxc, direction, reference_id, idempotency_key, request_hash, note
   ) VALUES (
-    v_sender_id, 'gift_send', v_price, 'debit', v_sender_key, v_fingerprint,
-    'Gift sent: ' || p_gift_id
-  ) RETURNING id INTO v_tx_id;
+    v_tx_id, v_sender_id, 'gift_send', v_price, 'debit', v_tx_id::text,
+    v_sender_key, v_fingerprint, 'Gift sent: ' || p_gift_id
+  );
 
   INSERT INTO nox_core.wallet_transactions(
     user_id, type, amount_nxc, direction, reference_id, idempotency_key, request_hash, note

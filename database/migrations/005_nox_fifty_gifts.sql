@@ -1,8 +1,6 @@
 -- WASL NOX: expand the canonical gift catalog to 50 distinct gifts.
 -- Preparation only. Do not apply to production without a separate approved rollout.
 ALTER TABLE nox_core.gift_catalog ADD COLUMN IF NOT EXISTS name text;
-ALTER TABLE nox_core.gift_catalog DROP CONSTRAINT IF EXISTS gift_catalog_name_check;
-ALTER TABLE nox_core.gift_catalog ADD CONSTRAINT gift_catalog_name_check CHECK (name IS NOT NULL AND char_length(name) BETWEEN 1 AND 80);
 INSERT INTO nox_core.gift_catalog(gift_id, name, price_nxc, xp_value, icon_key, effect_style, active)
 VALUES
   ('gift_bolt', 'شرارة البرق', 10, 15, 'zap', 'gold_spark', true),
@@ -58,6 +56,9 @@ VALUES
 ON CONFLICT (gift_id) DO UPDATE SET name=EXCLUDED.name, price_nxc=EXCLUDED.price_nxc,
   xp_value=EXCLUDED.xp_value, icon_key=EXCLUDED.icon_key, effect_style=EXCLUDED.effect_style,
   active=EXCLUDED.active, updated_at=now();
+ALTER TABLE nox_core.gift_catalog DROP CONSTRAINT IF EXISTS gift_catalog_name_check;
+ALTER TABLE nox_core.gift_catalog ADD CONSTRAINT gift_catalog_name_check CHECK (name IS NOT NULL AND char_length(name) BETWEEN 1 AND 80);
+
 UPDATE nox_core.gift_catalog SET active=false, updated_at=now()
 WHERE gift_id NOT IN ('gift_bolt', 'gift_heart', 'gift_rose', 'gift_crown', 'gift_star', 'gift_coffee', 'gift_rocket', 'gift_balloons', 'gift_music', 'gift_teddy', 'gift_sun', 'gift_diamond', 'gift_moon', 'gift_fire', 'gift_butterfly', 'gift_cake', 'gift_unicorn', 'gift_car', 'gift_yacht', 'gift_castle', 'gift_eagle', 'gift_dragon', 'gift_treasure', 'gift_supercar', 'gift_planet', 'gift_galaxy', 'gift_phoenix', 'gift_diamond_ring', 'gift_emerald', 'gift_private_jet', 'gift_palace', 'gift_gold_train', 'gift_world', 'gift_supernova', 'gift_space_station', 'gift_royal_fleet', 'gift_crystal_tower', 'gift_golden_throne', 'gift_meteor_rain', 'gift_infinity', 'gift_royal_crown', 'gift_ocean_kingdom', 'gift_sky_city', 'gift_time_portal', 'gift_golden_phoenix', 'gift_cosmic_diamond', 'gift_mythic_dragon', 'gift_galactic_crown', 'gift_universe', 'gift_nox_legend') AND active=true;
 CREATE OR REPLACE FUNCTION public.nox_get_gift_catalog()

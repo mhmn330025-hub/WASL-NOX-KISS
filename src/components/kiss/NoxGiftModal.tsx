@@ -25,14 +25,61 @@ interface NoxGiftModalProps {
   onClose: () => void;
 }
 
-const FALLBACK_GIFTS: NoxGiftItem[] = [
-  { id: 'g-rose', name: 'وردة ملكية', iconKey: 'rose', priceNxc: 10, xpValue: 10, active: true, updatedAt: '' },
-  { id: 'g-heart', name: 'قلب نابض', iconKey: 'heart', priceNxc: 50, xpValue: 50, active: true, updatedAt: '' },
-  { id: 'g-crown', name: 'تاج نوكس', iconKey: 'crown', priceNxc: 100, xpValue: 100, active: true, updatedAt: '' },
-  { id: 'g-diamond', name: 'ألماسة VIP', iconKey: 'diamond', priceNxc: 500, xpValue: 500, active: true, updatedAt: '' },
-  { id: 'g-car', name: 'سيارة فاخرة', iconKey: 'car', priceNxc: 1000, xpValue: 1000, active: true, updatedAt: '' },
-  { id: 'g-plane', name: 'طائرة خاصة', iconKey: 'plane', priceNxc: 5000, xpValue: 5000, active: true, updatedAt: '' },
-];
+const PREVIEW_GIFTS: NoxGiftItem[] = [
+  ['gift_bolt', 'شرارة البرق', 10, 'zap', 15],
+  ['gift_heart', 'قلب المحبة', 20, 'heart', 30],
+  ['gift_rose', 'وردة حمراء', 30, 'flower-2', 45],
+  ['gift_crown', 'تاج نوكس', 50, 'crown', 75],
+  ['gift_star', 'نجمة لامعة', 75, 'star', 110],
+  ['gift_coffee', 'فنجان السعادة', 100, 'coffee', 150],
+  ['gift_rocket', 'صاروخ البث', 150, 'rocket', 220],
+  ['gift_balloons', 'بالونات فرح', 200, 'balloon', 300],
+  ['gift_music', 'نغمة حب', 250, 'music', 375],
+  ['gift_teddy', 'دبدوب لطيف', 300, 'toy-brick', 450],
+  ['gift_sun', 'شمس مشرقة', 400, 'sun', 600],
+  ['gift_diamond', 'ماسة القمة', 500, 'gem', 750],
+  ['gift_moon', 'قمر مضيء', 750, 'moon', 1100],
+  ['gift_fire', 'لهيب أسطوري', 1000, 'flame', 1500],
+  ['gift_butterfly', 'فراشة ملونة', 1500, 'bug', 2250],
+  ['gift_cake', 'كعكة احتفال', 2000, 'cake', 3000],
+  ['gift_unicorn', 'حصان سحري', 2500, 'sparkles', 3750],
+  ['gift_car', 'سيارة فاخرة', 3000, 'car-front', 4500],
+  ['gift_yacht', 'يخت الأحلام', 4000, 'ship', 6000],
+  ['gift_castle', 'قلعة الملوك', 5000, 'castle', 7500],
+  ['gift_eagle', 'نسر ذهبي', 7500, 'bird', 11000],
+  ['gift_dragon', 'تنين ناري', 10000, 'dragon', 15000],
+  ['gift_treasure', 'كنز ثمين', 12500, 'treasure-chest', 18750],
+  ['gift_supercar', 'سيارة خارقة', 15000, 'car', 22500],
+  ['gift_planet', 'كوكب مضيء', 20000, 'earth', 30000],
+  ['gift_galaxy', 'مجرة كاملة', 25000, 'orbit', 37500],
+  ['gift_phoenix', 'طائر العنقاء', 30000, 'flame-kindling', 45000],
+  ['gift_diamond_ring', 'خاتم ألماس', 35000, 'gem', 52500],
+  ['gift_emerald', 'زمردة نادرة', 40000, 'gem', 60000],
+  ['gift_private_jet', 'طائرة خاصة', 50000, 'plane', 75000],
+  ['gift_palace', 'قصر ملكي', 60000, 'landmark', 90000],
+  ['gift_gold_train', 'قطار الذهب', 75000, 'train-front', 112500],
+  ['gift_world', 'العالم بين يديك', 90000, 'globe', 135000],
+  ['gift_supernova', 'سوبر نوفا', 100000, 'sun-dim', 150000],
+  ['gift_space_station', 'محطة فضائية', 125000, 'satellite', 187500],
+  ['gift_royal_fleet', 'أسطول الملوك', 150000, 'sailboat', 225000],
+  ['gift_crystal_tower', 'برج الكريستال', 175000, 'tower-control', 262500],
+  ['gift_golden_throne', 'العرش الذهبي', 200000, 'armchair', 300000],
+  ['gift_meteor_rain', 'مطر الشهب', 225000, 'cloud-lightning', 337500],
+  ['gift_infinity', 'رمز اللانهاية', 250000, 'infinity', 375000],
+  ['gift_royal_crown', 'التاج الإمبراطوري', 275000, 'crown', 412500],
+  ['gift_ocean_kingdom', 'مملكة البحار', 300000, 'waves', 450000],
+  ['gift_sky_city', 'مدينة السماء', 325000, 'cloud', 487500],
+  ['gift_time_portal', 'بوابة الزمن', 350000, 'clock', 525000],
+  ['gift_golden_phoenix', 'العنقاء الذهبية', 375000, 'feather', 562500],
+  ['gift_cosmic_diamond', 'ألماسة كونية', 400000, 'gem', 600000],
+  ['gift_mythic_dragon', 'التنين الأسطوري', 425000, 'drumstick', 637500],
+  ['gift_galactic_crown', 'تاج المجرة', 450000, 'crown', 675000],
+  ['gift_universe', 'الكون كله', 475000, 'stars', 712500],
+  ['gift_nox_legend', 'أسطورة نوكس', 500000, 'trophy', 750000],
+].map(([id, name, priceNxc, iconKey, xpValue]) => ({
+  id: String(id), name: String(name), priceNxc: Number(priceNxc), iconKey: String(iconKey),
+  xpValue: Number(xpValue), active: true, updatedAt: '',
+}));
 
 export const NoxGiftModal: FC<NoxGiftModalProps> = ({
   session,
@@ -47,7 +94,8 @@ export const NoxGiftModal: FC<NoxGiftModalProps> = ({
   onGiftSent,
   onClose,
 }) => {
-  const catalog = gifts.length > 0 ? gifts : FALLBACK_GIFTS;
+  const catalogReady = gifts.length === 50;
+  const catalog = catalogReady ? gifts : PREVIEW_GIFTS;
   const recipients = players.filter((p) => p.uid !== session.uid);
   const [targetUid, setTargetUid] = useState<string>(
     initialTargetUid && players.some((p) => p.uid === initialTargetUid)
@@ -73,6 +121,10 @@ export const NoxGiftModal: FC<NoxGiftModalProps> = ({
 
   const handleSend = async () => {
     if (!selectedGift || sending) return;
+    if (!catalogReady) {
+      setErr('كتالوج الهدايا قيد التجهيز. يمكنك استعراض الهدايا الخمسين، لكن الإرسال سيتاح بعد تفعيل الكتالوج الأساسي.');
+      return;
+    }
     setErr(null);
     if (walletBalanceNxc < selectedGift.priceNxc) {
       setErr(`رصيد NXC غير كافٍ لإرسال "${selectedGift.name}" (${selectedGift.priceNxc} NXC).`);
@@ -205,6 +257,12 @@ export const NoxGiftModal: FC<NoxGiftModalProps> = ({
             </div>
           </div>
 
+          {!catalogReady && (
+            <div className="rounded-xl border border-amber-400/40 bg-amber-950/35 px-3 py-2 text-[11px] leading-5 text-amber-100">
+              معاينة كتالوج الهدايا الخمسين — الإرسال غير مفعّل حتى تحميل الأسعار المعتمدة من قاعدة البيانات.
+            </div>
+          )}
+
           {/* Gift Grid */}
           <div className="grid grid-cols-3 gap-2">
             {catalog.map((g) => {
@@ -256,7 +314,7 @@ export const NoxGiftModal: FC<NoxGiftModalProps> = ({
         <div className="p-4 border-t border-white/10 bg-black/55">
           <button
             type="button"
-            disabled={sending || !selectedGift}
+            disabled={sending || !selectedGift || !catalogReady}
             onClick={handleSend}
             className="w-full min-h-[44px] rounded-2xl nox-gold-cta text-xs font-extrabold inline-flex items-center justify-center gap-2 disabled:opacity-45 cursor-pointer shadow-xl"
           >

@@ -1680,6 +1680,9 @@ function issueServerAgoraToken(params: {
 }) {
   const cleanChannel = params.channelName.replace(/[^a-zA-Z0-9_\-]/g, '').slice(0, 64);
   if (!cleanChannel) return null;
+  // No token/session state is created unless a server-managed signing key exists.
+  const signingSecret = process.env.SESSION_SIGNING_KEY;
+  if (!signingSecret) return null;
 
   const now = new Date();
   const expiresAt = new Date(now.getTime() + 3600 * 1000).toISOString();
@@ -1719,9 +1722,7 @@ function issueServerAgoraToken(params: {
   project.totalTokensIssued += 1;
 
   // Signed server token envelope (HMAC-SHA256 using server-only certificate or ephemeral gateway key; secret NEVER leaves backend)
-  // Never issue a session envelope with a predictable development fallback secret.
-  const signingSecret = process.env.SESSION_SIGNING_KEY;
-  if (!signingSecret) return null;
+  // This internal HMAC envelope is not an Agora RTC AccessToken.
   const payload = `${project.appId}:${cleanChannel}:${params.uid}:${params.role || 'publisher'}:${expiresAt}`;
   const signature = crypto.createHmac('sha256', signingSecret).update(payload).digest('base64url');
   const token = `007${Buffer.from(payload).toString('base64url')}.${signature}`;

@@ -697,11 +697,18 @@ export const unlockPaidNoxVideo = onCall(
       const creatorBalance = safeWalletAmount(creator.balanceNxc);
       const creatorEarned = safeWalletAmount(creator.totalEarnedNxc);
       const creatorDiamonds = safeWalletAmount(creator.earningsDiamonds || 0);
+      const nextSpent = spent + price;
+      const nextCreatorBalance = creatorBalance + price;
+      const nextCreatorEarned = creatorEarned + price;
+      const nextCreatorDiamonds = creatorDiamonds + price * 10;
+      if (![nextSpent, nextCreatorBalance, nextCreatorEarned, nextCreatorDiamonds].every(Number.isSafeInteger)) {
+        throw new HttpsError('failed-precondition', 'تجاوزت العملية الحد الآمن للأرصدة؛ لم يتم الخصم.');
+      }
       const now = FieldValue.serverTimestamp();
-      tx.update(buyerWalletRef, { balanceNxc: balance - price, totalSpentNxc: spent + price, updatedAt: now });
+      tx.update(buyerWalletRef, { balanceNxc: balance - price, totalSpentNxc: nextSpent, updatedAt: now });
       tx.update(creatorWalletRef, {
-        balanceNxc: creatorBalance + price, totalEarnedNxc: creatorEarned + price,
-        earningsDiamonds: creatorDiamonds + price * 10, updatedAt: now,
+        balanceNxc: nextCreatorBalance, totalEarnedNxc: nextCreatorEarned,
+        earningsDiamonds: nextCreatorDiamonds, updatedAt: now,
       });
       tx.create(unlockRef, { userId: uid, videoId, authorUid, amountNxc: price, createdAt: now });
       tx.update(videoRef, { unlocksCount: FieldValue.increment(1) });

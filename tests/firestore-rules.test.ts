@@ -189,3 +189,19 @@ test('unverified authenticated members can read and send chat messages, but non-
     createdAt: serverTimestamp(),
   }));
 });
+
+test('verified clients cannot self-issue the one-time welcome bonus ledger entry', async () => {
+  const db = env.authenticatedContext('verified-user', {
+    email: 'verified@example.test',
+    email_verified: true,
+  }).firestore();
+
+  await assertFails(setDoc(doc(db, 'wallet_transactions/welcome-bonus-verified-user'), {
+    uid: 'verified-user',
+    type: 'welcome_bonus',
+    amountNxc: 100,
+    direction: 'credit',
+    idempotencyKey: 'welcome_bonus:verified-user',
+    createdAt: serverTimestamp(),
+  }));
+});

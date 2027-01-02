@@ -304,4 +304,8 @@ test('wallet balances and ledger entries are server-write-only, even for verifie
     uid: 'verified-user', type: 'gift_send', amountNxc: 1,
     direction: 'debit', createdAt: serverTimestamp(),
   }));
+  await assertFails(setDoc(doc(db, 'diamond_transactions/fake-payout'), {
+    uid: 'verified-user', type: 'creator_payout_reserve', amountDiamonds: 500,
+    direction: 'debit', idempotencyKey: 'fake-payout', createdAt: serverTimestamp(),
+  }));
 });

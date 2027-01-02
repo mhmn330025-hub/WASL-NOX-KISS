@@ -2203,44 +2203,44 @@ export async function updateLiveGuestSeat(
 // Wallet, Gifts, Packages & Orange Cash Recharge (Firestore Atomic)
 // ---------------------------------------------------------------------------
 export async function fetchMyWallet(uid: string): Promise<NoxWallet | null> {
-  try {
-    const snap = await getDoc(doc(db, 'wallets', uid));
-    if (!snap.exists()) return null;
-    const d = snap.data();
-    return {
-      uid: d.uid,
-      balanceNxc: Number(d.balanceNxc),
-      totalEarnedNxc: Number(d.totalEarnedNxc),
-      totalSpentNxc: Number(d.totalSpentNxc),
-      earningsDiamonds: Number(d.earningsDiamonds || 0),
-      withdrawnNxc: Number(d.withdrawnNxc || 0),
-      updatedAt: toIso(d.updatedAt),
-    };
-  } catch (err) {
-    handleFirestoreError(err, OperationType.GET, `wallets/${uid}`);
+  const user = auth.currentUser;
+  if (!user || user.uid !== uid) throw new Error('جلسة المستخدم غير صالحة لقراءة المحفظة.');
+  const token = await user.getIdToken();
+  const response = await fetch('/api/v1/wallet/me', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error('تعذر قراءة محفظة NXC من قاعدة البيانات الأساسية.');
+  const payload = await response.json() as { wallet?: {
+    balanceNxc: number; totalEarnedNxc: number; totalSpentNxc: number; updatedAt: string;
+  } };
+  const wallet = payload.wallet;
+  if (!wallet || !Number.isSafeInteger(wallet.balanceNxc) || wallet.balanceNxc < 0 ||
+      !Number.isSafeInteger(wallet.totalEarnedNxc) || wallet.totalEarnedNxc < 0 ||
+      !Number.isSafeInteger(wallet.totalSpentNxc) || wallet.totalSpentNxc < 0 ||
+      typeof wallet.updatedAt !== 'string') {
+    throw new Error('بيانات محفظة NXC المستلمة غير صالحة.');
   }
+  return {
+    uid,
+    balanceNxc: wallet.balanceNxc,
+    totalEarnedNxc: wallet.totalEarnedNxc,
+    totalSpentNxc: wallet.totalSpentNxc,
+    updatedAt: wallet.updatedAt,
+  };
 }
 
 export async function fetchMyTransactions(uid: string): Promise<NoxWalletTx[]> {
-  try {
-    const q = query(
-      collection(db, 'wallet_transactions'),
-      where('uid', '==', uid),
-      orderBy('createdAt', 'desc'),
-      limit(40),
-    );
-    const snap = await getDocs(q);
-    return snap.docs.map((d) => {
-      const data = d.data();
-      return {
-        id: d.id,
-        ...(data as Omit<NoxWalletTx, 'id' | 'createdAt'>),
-        createdAt: toIso(data.createdAt),
-      };
-    });
-  } catch (err) {
-    handleFirestoreError(err, OperationType.LIST, 'wallet_transactions');
-  }
+  const user = auth.currentUser;
+  if (!user || user.uid !== uid) throw new Error('جلسة المستخدم غير صالحة لقراءة سجل المحفظة.');
+  const token = await user.getIdToken();
+  const response = await fetch('/api/v1/wallet/transactions?limit=40', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new Error('تعذر قراءة سجل معاملات NXC من قاعدة البيانات الأساسية.');
+  const payload = await response.json() as { transactions?: Array<Omit<NoxWalletTx, 'uid'>> };
+  if (!Array.isArray(payload.transactions)) throw new Error('سجل معاملات NXC المستلم غير صالح.');
+  return payload.transactions.map((tx) => ({ ...tx, uid }));
 }
 
 export async function fetchGiftCatalog(includeInactive = false): Promise<NoxGiftItem[]> {

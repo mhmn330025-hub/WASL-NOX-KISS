@@ -126,3 +126,24 @@ test('atomic gift adapter rejects malformed Supabase responses', async () => {
     idempotencyKey: '12345678-1234-4234-8234-123456789012', contextLabel: 'profile',
   }, env, { fetcher: mockFetch({ ok: true, duplicate: false, transactionId: 'x', giftId: 'gift_bolt', amountNxc: -5, balanceNxc: 10 }).fetcher }));
 });
+
+
+test('gift catalog adapter validates server-owned prices and metadata', async () => {
+  const { getNoxGiftCatalog } = await import('../server/integrations/supabaseWallet.js');
+  const mock = mockFetch([{
+    id: 'gift_bolt', priceNxc: 10, xpValue: 15,
+    iconKey: 'zap', effectStyle: 'gold_spark', active: true,
+    updatedAt: '2027-01-02T00:00:00Z',
+  }]);
+  const result = await getNoxGiftCatalog(env, { fetcher: mock.fetcher });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].priceNxc, 10);
+  assert.equal(mock.url, 'https://example.supabase.co/rest/v1/rpc/nox_get_gift_catalog');
+});
+
+test('gift catalog adapter rejects malformed prices', async () => {
+  const { getNoxGiftCatalog } = await import('../server/integrations/supabaseWallet.js');
+  await assert.rejects(() => getNoxGiftCatalog(env, {
+    fetcher: mockFetch([{ id: 'gift_bolt', priceNxc: -1, xpValue: 15, iconKey: 'zap', effectStyle: 'gold_spark', active: true, updatedAt: 'now' }]).fetcher,
+  }));
+});

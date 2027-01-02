@@ -182,3 +182,63 @@ export async function getNoxWalletTransactions(
     };
   });
 }
+
+
+export interface NoxGiftTransferResult {
+  ok: true;
+  duplicate: boolean;
+  transactionId: string;
+  giftId: string;
+  amountNxc: number;
+  balanceNxc: number;
+}
+
+export async function sendNoxGift(
+  verifiedSenderUid: string,
+  input: {
+    recipientUid: string;
+    giftId: string;
+    idempotencyKey: string;
+    contextLabel: string;
+    liveSessionId?: string;
+  },
+  env: Record<string, string | undefined> = process.env,
+  options: SupabaseWalletFetchOptions = {},
+): Promise<NoxGiftTransferResult> {
+  validateUid(verifiedSenderUid);
+  validateUid(input.recipientUid);
+  if (verifiedSenderUid === input.recipientUid ||
+      typeof input.giftId !== 'string' || input.giftId.length < 1 || input.giftId.length > 64 ||
+      typeof input.idempotencyKey !== 'string' || input.idempotencyKey.length < 16 || input.idempotencyKey.length > 128 ||
+      typeof input.contextLabel !== 'string' || input.contextLabel.length > 80 ||
+      (input.liveSessionId !== undefined && (typeof input.liveSessionId !== 'string' || input.liveSessionId.length > 128))) {
+    throw new Error('Gift request is invalid');
+  }
+  const { createHash } = await import('node:crypto');
+  const fingerprint = createHash('sha256')
+    .update(JSON.stringify([verifiedSenderUid, input.recipientUid, input.giftId, input.contextLabel, input.liveSessionId ?? null]))
+    .digest('hex');
+  const result = await callRpc<unknown>(
+    'nox_send_gift',
+    {
+      p_sender_uid: verifiedSenderUid,
+      p_recipient_uid: input.recipientUid,
+      p_gift_id: input.giftId,
+      p_idempotency_key: input.idempotencyKey,
+      p_context_label: input.contextLabel,
+      p_live_session_id: input.liveSessionId ?? null,
+      p_request_fingerprint: fingerprint,
+    },
+    env,
+    options,
+  );
+  if (!result || typeof result !== 'object') throw new Error('Supabase returned an invalid gift response');
+  const value = result as Record<string, unknown>;
+  if (value.ok !== true || typeof value.duplicate !== 'boolean' ||
+      typeof value.transactionId !== 'string' || value.giftId !== input.giftId ||
+      !Number.isSafeInteger(value.amountNxc) || (value.amountNxc as number) <= 0 ||
+      !Number.isSafeInteger(value.balanceNxc) || (value.balanceNxc as number) < 0) {
+    throw new Error('Supabase returned an invalid gift response');
+  }
+  return value as unknown as NoxGiftTransferResult;
+}

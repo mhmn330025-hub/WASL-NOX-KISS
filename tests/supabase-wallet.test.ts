@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ensureNoxWelcomeWallet, getNoxWallet } from '../server/integrations/supabaseWallet.js';
+import { ensureNoxWelcomeWallet, getNoxWallet, getNoxWalletTransactions } from '../server/integrations/supabaseWallet.js';
 
 const env = {
   SUPABASE_URL: 'https://example.supabase.co',
@@ -54,4 +54,29 @@ test('wallet adapter does not leak provider error bodies', async () => {
     () => getNoxWallet('firebase-uid-2', env, { fetcher: mock.fetcher }),
     (error: unknown) => error instanceof Error && !error.message.includes('sensitive'),
   );
+});
+
+
+test('wallet transaction history uses the verified UID and bounded limit', async () => {
+  const mock = mockFetch([{
+    id: 'tx-1', type: 'welcome_bonus', amountNxc: 100, direction: 'credit',
+    referenceId: null, idempotencyKey: 'welcome_bonus:firebase-uid-1',
+    note: 'welcome', createdAt: '2027-01-02T00:00:00Z',
+  }]);
+  const result = await getNoxWalletTransactions('firebase-uid-1', 25, env, { fetcher: mock.fetcher });
+  assert.equal(result.length, 1);
+  assert.equal(result[0].amountNxc, 100);
+  assert.equal(mock.url, 'https://example.supabase.co/rest/v1/rpc/nox_get_wallet_transactions');
+  assert.deepEqual(JSON.parse(String(mock.init?.body)), {
+    p_firebase_uid: 'firebase-uid-1', p_limit: 25,
+  });
+});
+
+test('wallet transaction history rejects unsafe limits and malformed ledger rows', async () => {
+  await assert.rejects(() => getNoxWalletTransactions('firebase-uid-1', 101, env, {
+    fetcher: mockFetch([]).fetcher,
+  }));
+  await assert.rejects(() => getNoxWalletTransactions('firebase-uid-1', 40, env, {
+    fetcher: mockFetch([{ id: 'bad', type: 'gift_send', amountNxc: -1 }]).fetcher,
+  }));
 });

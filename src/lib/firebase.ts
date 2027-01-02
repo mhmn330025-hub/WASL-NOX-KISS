@@ -261,3 +261,14 @@ export async function getNoxDailyRewardsStateSecure() {
   const result = await getNoxDailyRewardsStateCall();
   return result.data;
 }
+
+
+const updateNoxStoreOrderStatusCall = httpsCallable<{
+  orderId: string; status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled'; trackingNote?: string;
+}, { status: string; duplicate: boolean }>(functions, 'updateNoxStoreOrderStatus');
+export async function updateNoxStoreOrderStatusSecure(data: {
+  orderId: string; status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled'; trackingNote?: string;
+}) {
+  const result = await updateNoxStoreOrderStatusCall(data);
+  return result.data;
+}

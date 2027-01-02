@@ -1,0 +1,32 @@
+name: WASL NOX branch validation
+
+on:
+  push:
+    branches:
+      - cleanup-demo-content
+  pull_request:
+    branches:
+      - cleanup-demo-content
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out branch
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+      - name: Type-check
+        run: npm run lint
+      - name: Build frontend
+        run: npm run build

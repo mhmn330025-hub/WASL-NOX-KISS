@@ -3699,7 +3699,7 @@ export async function adminToggleUserStatus(
 export async function adminUpsertGift(
   _adminUid: string,
   _adminEmail: string,
-  gift: NoxGiftItem,
+  gift: Omit<NoxGiftItem, 'updatedAt'> & { updatedAt?: string },
 ): Promise<void> {
   const { id, ...payload } = gift;
   await setDoc(doc(db, 'gift_catalog', id), { ...payload, updatedAt: serverTimestamp() });
@@ -3708,7 +3708,7 @@ export async function adminUpsertGift(
 export async function adminUpsertPackage(
   _adminUid: string,
   _adminEmail: string,
-  pkg: NoxPackage,
+  pkg: Omit<NoxPackage, 'updatedAt'> & { updatedAt?: string },
 ): Promise<void> {
   const { id, ...payload } = pkg;
   await setDoc(doc(db, 'nxc_packages', id), { ...payload, updatedAt: serverTimestamp() });

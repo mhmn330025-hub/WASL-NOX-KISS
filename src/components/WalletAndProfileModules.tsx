@@ -158,6 +158,10 @@ export function WalletModule({
 
   const handleSubmitRecharge = async (e: FormEvent) => {
     e.preventDefault();
+    if (!systemSettings.orangeCashNumber?.trim()) {
+      setBanner('الشحن غير متاح حاليًا. يرجى المحاولة لاحقًا.');
+      return;
+    }
     if (!selectedPkg) {
       setBanner('اختر باقة شحن أولاً.');
       return;
@@ -356,7 +360,7 @@ export function WalletModule({
             <div>
               <h2 className="text-base font-bold text-[var(--nox-text)] flex items-center gap-2">
                 <Smartphone className="w-4 h-4 text-[#F56040]" />
-                الشحن اليدوي عبر Orange Cash
+                الشحن اليدوي عبر Vodafone Cash
               </h2>
               <p className="text-xs text-[var(--nox-muted)] mt-1">
                 الأسعار والباقات ورقم التحويل تُدار ديناميكياً من لوحة الإدارة.
@@ -364,9 +368,9 @@ export function WalletModule({
             </div>
 
             <div className="p-4 rounded-2xl bg-[var(--nox-bg)] border border-amber-500/35 space-y-2">
-              <div className="text-xs text-[var(--nox-muted)]">رقم Orange Cash المعتمد للتحويل:</div>
+              <div className="text-xs text-[var(--nox-muted)]">رقم Vodafone Cash المعتمد للتحويل:</div>
               <div className="text-xl font-bold font-mono-num text-amber-500 tracking-wider">
-                {systemSettings.orangeCashNumber}
+                {systemSettings.orangeCashNumber?.trim() || 'الشحن غير متاح حاليًا'}
               </div>
               <p className="text-xs text-[var(--nox-text)]/85 leading-relaxed">
                 {systemSettings.orangeCashInstructions}
@@ -381,6 +385,7 @@ export function WalletModule({
                     key={pkg.id}
                     type="button"
                     onClick={() => handleSelectPackage(pkg)}
+                    disabled={!systemSettings.orangeCashNumber?.trim()}
                     className={`p-3 rounded-2xl border text-right transition-colors cursor-pointer ${
                       selectedPkg?.id === pkg.id
                         ? 'bg-[#E1306C]/10 border-[#E1306C]'

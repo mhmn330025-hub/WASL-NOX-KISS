@@ -36,6 +36,7 @@ import {
   upgradeVipTierSecure,
   unlockPaidNoxVideoSecure,
   purchaseNoxStoreProductSecure,
+  claimNoxDailyCheckinSecure,
   ensureFirestoreOnline,
   handleFirestoreError,
   isFirestoreOfflineError,
@@ -2659,6 +2660,7 @@ async function callRewardClaimApi(
   session: NoxSessionUser,
   body: Record<string, unknown>,
 ): Promise<RewardClaimOutcome> {
+  if (session.authMode === 'firebase') throw new Error('مكافآت المهام والألعاب متوقفة مؤقتاً لحين نقل التقدم والتحقق إلى الخادم الآمن.');
   const token = await getClientAuthToken(session.token);
   if (!token) {
     throw new Error('يرجى تسجيل الدخول للمطالبة بالمكافآت.');
@@ -2696,6 +2698,7 @@ async function callRewardClaimApi(
 }
 
 export async function claimDailyCheckInReward(session: NoxSessionUser): Promise<RewardClaimOutcome> {
+  if (session.authMode === 'firebase') return claimNoxDailyCheckinSecure();
   return callRewardClaimApi(session, { category: 'checkin' });
 }
 

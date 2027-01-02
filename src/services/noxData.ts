@@ -114,7 +114,6 @@ function toIso(val: unknown): string {
   return new Date().toISOString();
 }
 
-export const ADMIN_BOOTSTRAP_EMAIL = 'mhmn330025@gmail.com';
 export const NOX_ID_REGEX = /^[a-z0-9_-]{3,24}$/;
 export const NOX_ID_COOLDOWN_DAYS = 30;
 
@@ -238,16 +237,12 @@ export async function syncFirebaseUserToFirestore(
   const userPublicRef = doc(db, 'users_public', uid);
   const userPrivateRef = doc(db, 'users_private', uid);
 
-  let isAdmin = fbUser.email === ADMIN_BOOTSTRAP_EMAIL && fbUser.emailVerified;
-  if (!isAdmin) {
-    try {
-      const adminSnap = await getDoc(doc(db, 'admins', uid));
-      if (adminSnap.exists() && adminSnap.data().active === true) {
-        isAdmin = true;
-      }
-    } catch {
-      // Non-admins cannot list admins, single get on own UID is safe
-    }
+  let isAdmin = false;
+  try {
+    const adminSnap = await getDoc(doc(db, 'admins', uid));
+    isAdmin = adminSnap.exists() && adminSnap.data().active === true;
+  } catch {
+    // The trusted server remains authoritative when the admin record cannot be read.
   }
 
   let snap: DocumentSnapshot<DocumentData> | null = null;
@@ -364,8 +359,7 @@ export async function syncFirebaseUserToFirestore(
         notifyRecharge: true,
         updatedAt: serverTimestamp(),
       });
-      // Wallet creation and welcome credits are intentionally disabled in the client.
-      // A trusted, idempotent server-side grant flow must be implemented before wallets are provisioned.
+      // Wallet creation and the 100 NXC welcome grant are handled by ensureWelcomeWallet on the trusted server.
     } catch (err) {
       handleFirestoreError(err, OperationType.CREATE, `users_public/${uid}`);
     }

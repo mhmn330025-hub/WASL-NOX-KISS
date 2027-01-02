@@ -643,7 +643,7 @@ export function KissModule({
 
                     <div className="pt-3 border-t border-[var(--nox-border)] flex items-center justify-between gap-3">
                       <div className="flex items-center -space-x-2 rtl:space-x-reverse min-w-0">
-                        {activeMembers.slice(0, 5).map((p) => (
+                        {activeMembers.slice(0, 12).map((p) => (
                           <img
                             key={p.uid}
                             src={p.avatarUrl || NOX_ASSETS.emblem}

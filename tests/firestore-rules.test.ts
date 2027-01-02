@@ -158,6 +158,28 @@ test('clients cannot approve or reject recharge and payout requests directly', a
   }));
 });
 
+test('admin access requires an active server-managed admin record', async () => {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const adminDb = context.firestore();
+    await setDoc(doc(adminDb, 'admins/inactive-admin'), { uid: 'inactive-admin', active: false });
+    await setDoc(doc(adminDb, 'admins/active-admin'), { uid: 'active-admin', active: true });
+  });
+
+  const inactiveDb = env.authenticatedContext('inactive-admin', {
+    email: 'inactive@example.test', email_verified: false,
+  }).firestore();
+  await assertFails(setDoc(doc(inactiveDb, 'admin_audit_logs/inactive-attempt'), {
+    adminUid: 'inactive-admin', action: 'TEST', createdAt: serverTimestamp(),
+  }));
+
+  const activeDb = env.authenticatedContext('active-admin', {
+    email: 'active@example.test', email_verified: false,
+  }).firestore();
+  await setDoc(doc(activeDb, 'admin_audit_logs/active-action'), {
+    adminUid: 'active-admin', action: 'TEST', createdAt: serverTimestamp(),
+  });
+});
+
 test('unverified authenticated members can read and send chat messages, but non-members cannot', async () => {
   await env.withSecurityRulesDisabled(async (context) => {
     const adminDb = context.firestore();

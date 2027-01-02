@@ -7,7 +7,6 @@ import {
   Lock,
   Plus,
   Search,
-  ShieldCheck,
   Shuffle,
   X,
 } from 'lucide-react';
@@ -56,8 +55,6 @@ export function KissModule({
   onNavigate,
   onExitFullscreen,
 }: KissModuleProps) {
-  const isRegisteredMinor = session.calculatedAge !== undefined && session.calculatedAge < 18;
-  const isRegisteredAdult = session.calculatedAge !== undefined && session.calculatedAge >= 18;
 
   const fallbackSnapshot: NoxDailyRewardsSnapshot = rewardsSnapshot || {
     todayKey: 'today',
@@ -78,8 +75,6 @@ export function KissModule({
 
   const [playerGender, setPlayerGender] = useState<'male' | 'female'>(session.gender || 'male');
   const [hiddenIdentity, setHiddenIdentity] = useState(false);
-  const [ageConfirmed18, setAgeConfirmed18] = useState(isRegisteredAdult);
-  const [pendingJoinRoomId, setPendingJoinRoomId] = useState<string | null>(null);
 
   // Admin-Only Create Room Modal
   const [createOpen, setCreateOpen] = useState(false);
@@ -107,14 +102,6 @@ export function KissModule({
   useEffect(() => {
     if (session.gender) setPlayerGender(session.gender);
   }, [session.gender]);
-
-  useEffect(() => {
-    if (isRegisteredMinor) {
-      setAgeConfirmed18(false);
-    } else if (isRegisteredAdult) {
-      setAgeConfirmed18(true);
-    }
-  }, [isRegisteredMinor, isRegisteredAdult]);
 
   const loadRooms = async () => {
     try {
@@ -154,7 +141,6 @@ export function KissModule({
             gender: playerGender,
             hiddenIdentity,
             inviteCode: inviteCodeInput.trim() || undefined,
-            ageVerified18: !isRegisteredMinor && ageConfirmed18,
             avatarUrl: session.profile.avatarUrl,
             eventId: `join_${session.uid}_${queuedRoomId}_${Date.now()}`,
           }),
@@ -238,7 +224,6 @@ export function KissModule({
           gender: playerGender,
           hiddenIdentity,
           inviteCode: inviteCodeInput.trim() || undefined,
-          ageVerified18: !isRegisteredMinor && ageConfirmed18,
           avatarUrl: session.profile.avatarUrl,
           frameStyle: session.profile.activeFrame || 'royal_gold',
           eventId: `join_${session.uid}_${roomId}_${Date.now()}`,
@@ -261,16 +246,6 @@ export function KissModule({
   };
 
   const joinRoom = (room: NoxKissRoom) => {
-    if (room.gameType === 'bottle_spin') {
-      if (isRegisteredMinor) {
-        setError('حماية العمر: غرف دوران الزجاجة (18+) غير متاحة للحسابات دون 18 عاماً بناءً على تاريخ ميلادك المسجل.');
-        return;
-      }
-      if (!ageConfirmed18) {
-        setPendingJoinRoomId(room.id);
-        return;
-      }
-    }
     performJoinRoom(room.id);
   };
 
@@ -290,7 +265,6 @@ export function KissModule({
     const eligible = rooms.filter((r) => {
       if (r.id === activeRoom?.id) return false;
       if (r.playerCount >= r.maxPlayers) return false;
-      if (r.gameType === 'bottle_spin' && isRegisteredMinor) return false;
       return true;
     });
     const pool = eligible.length > 0 ? eligible : rooms.filter((r) => r.playerCount < r.maxPlayers);
@@ -387,7 +361,7 @@ export function KissModule({
     [rooms],
   );
 
-  const gameLabel = () => 'دوران الزجاجة (18+) 🍾';
+  const gameLabel = () => 'دوران الزجاجة 🍾';
 
   // ACTIVE ROOM STAGE (Adopted from NoxRoomStage.tsx)
   if (activeRoom) {
@@ -486,7 +460,7 @@ export function KissModule({
                 <span className="tabular-nums">مستوى {session.profile.level}</span>
               </div>
               <h2 className="font-display text-2xl sm:text-3xl font-bold text-[var(--nox-text)] leading-tight">
-                غرف دوران الزجاجة التفاعلية
+                غرف NOX الاجتماعية التفاعلية
               </h2>
               <p className="text-xs sm:text-sm text-[var(--nox-muted)] max-w-xl leading-relaxed">
                 طاولة خشبية كلاسيكية لـ 12 لاعباً · دوران فوري مع اقتراب البطاقتين · خصوصية تامة وهوية مقنعة اختيارية.
@@ -495,15 +469,7 @@ export function KissModule({
           </div>
 
           <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {!isRegisteredMinor && (
-              <button
-                type="button"
-                onClick={handleQuickBottleRoom}
-                className="min-h-[44px] px-5 rounded-xl bg-nox-gradient hover:opacity-95 active:scale-[0.98] text-xs sm:text-sm font-bold text-white inline-flex items-center gap-2 cursor-pointer shadow-sm transition-all whitespace-nowrap"
-              >
-                <span>دخول سريع</span>
-              </button>
-            )}
+
 
             <button
               type="button"
@@ -645,33 +611,6 @@ export function KissModule({
         />
       ) : (
         <>
-          {isRegisteredMinor && (
-            <div className="rounded-2xl bg-amber-500/10 border border-amber-500/40 p-4 flex items-center gap-3 text-xs text-amber-800 dark:text-amber-200">
-              <ShieldCheck className="w-5 h-5 text-amber-500 shrink-0" />
-              <span>
-                حماية العمر: غرف لعبة دوران الزجاجة (18+) غير متاحة للحسابات دون 18 عاماً بناءً على تاريخ ميلادك المسجل.
-              </span>
-            </div>
-          )}
-
-          {!isRegisteredMinor && !ageConfirmed18 && (
-            <div className="rounded-2xl bg-[var(--nox-surface)] border border-[var(--nox-border)] p-4 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2.5 text-xs text-[var(--nox-text)]">
-                <ShieldCheck className="w-5 h-5 text-[#E1306C] shrink-0" />
-                <span>
-                  غرف دوران الزجاجة مخصصة للبالغين 18+ فقط مع احترام كامل للخصوصية.
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setAgeConfirmed18(true)}
-                className="px-4 py-2 rounded-xl bg-nox-gradient text-white font-bold text-xs cursor-pointer whitespace-nowrap"
-              >
-                أؤكد أن عمري 18+
-              </button>
-            </div>
-          )}
-
           {/* SEARCH & INVITE BAR */}
           <div className="flex flex-wrap items-center gap-2.5">
             <div className="relative flex-1 min-w-[200px]">
@@ -699,7 +638,6 @@ export function KissModule({
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {filteredRooms.map((r) => {
               const isFull = r.playerCount >= r.maxPlayers;
-              const restrictedByAge = isRegisteredMinor;
               const activeMembers = r.players || [];
               const hasMusic = Boolean(r.musicState?.queue?.[r.musicState.trackIndex]);
               const isWood = !r.backgroundUrl && (!r.backgroundPreset || r.backgroundPreset === 'classic_wood' || r.backgroundPreset === 'party_carnival');
@@ -773,11 +711,11 @@ export function KissModule({
 
                       <button
                         type="button"
-                        disabled={isFull || restrictedByAge}
+                        disabled={isFull}
                         onClick={() => joinRoom(r)}
                         className="min-h-[40px] px-4 rounded-xl bg-nox-gradient hover:opacity-95 text-xs font-bold text-white disabled:opacity-45 cursor-pointer shrink-0 transition-opacity whitespace-nowrap"
                       >
-                        {restrictedByAge ? 'مقيد 18+' : isFull ? 'ممتلئة' : 'دخول الغرفة'}
+                        {isFull ? 'ممتلئة' : 'دخول الغرفة'}
                       </button>
                     </div>
                   </div>
@@ -793,7 +731,7 @@ export function KissModule({
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <form onSubmit={handleCreateRoom} className="w-full max-w-md rounded-3xl bg-[var(--nox-surface)] border border-[var(--nox-border)] p-5 space-y-3 shadow-2xl">
             <div className="flex items-center justify-between">
-              <h4 className="font-display font-bold text-base text-[var(--nox-text)]">افتتاح غرفة دوران الزجاجة</h4>
+              <h4 className="font-display font-bold text-base text-[var(--nox-text)]">افتتاح غرفة NOX عادية</h4>
               <button
                 type="button"
                 onClick={() => setCreateOpen(false)}
@@ -838,41 +776,6 @@ export function KissModule({
         </div>
       )}
 
-      {/* ADULT AGE GATE MODAL BEFORE JOINING BOTTLE_SPIN */}
-      {pendingJoinRoomId && !isRegisteredMinor && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="rounded-3xl bg-[var(--nox-surface)] border border-[var(--nox-border)] max-w-md w-full p-6 space-y-4 shadow-2xl">
-            <div className="flex items-center gap-2 text-[#E1306C] font-bold text-base">
-              <ShieldCheck className="w-5 h-5" />
-              <span>التحقق العمري (18+) قبل الدخول</span>
-            </div>
-            <p className="text-xs text-[var(--nox-muted)] leading-relaxed">
-              غرف لعبة دوران الزجاجة (NOX KISS) تتضمن تفاعلاً اجتماعياً وكاميرا حية بموافقة الطرفين وهي مخصصة للبالغين 18 عاماً فأكثر فقط.
-            </p>
-            <div className="flex items-center justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setPendingJoinRoomId(null)}
-                className="px-4 py-2 rounded-xl bg-[var(--nox-surface-elevated)] border border-[var(--nox-border)] text-xs text-[var(--nox-text)] cursor-pointer"
-              >
-                إلغاء
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  const id = pendingJoinRoomId;
-                  setAgeConfirmed18(true);
-                  setPendingJoinRoomId(null);
-                  performJoinRoom(id);
-                }}
-                className="px-4 py-2 rounded-xl bg-nox-gradient text-white font-bold text-xs cursor-pointer"
-              >
-                أؤكد أن عمري 18+ وأوافق على الدخول
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }

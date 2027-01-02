@@ -224,3 +224,18 @@ export async function unlockPaidNoxVideoSecure(videoId: string) {
   const result = await unlockPaidNoxVideoCall({ videoId });
   return result.data;
 }
+
+
+const purchaseNoxStoreProductCall = httpsCallable<{
+  productId: string; quantity: number; recipientName: string; shippingPhone: string;
+  shippingAddress: string; shippingCity: string; paymentMethod: 'nxc' | 'cash';
+  gpsLat?: number; gpsLng?: number; idempotencyKey: string;
+}, { status: string; duplicate: boolean; orderId: string; balanceNxc: number; order: Record<string, unknown> }>(functions, 'purchaseNoxStoreProduct');
+export async function purchaseNoxStoreProductSecure(data: {
+  productId: string; quantity: number; recipientName: string; shippingPhone: string;
+  shippingAddress: string; shippingCity: string; paymentMethod: 'nxc' | 'cash';
+  gpsLat?: number; gpsLng?: number; idempotencyKey: string;
+}) {
+  const result = await purchaseNoxStoreProductCall(data);
+  return result.data;
+}

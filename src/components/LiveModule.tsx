@@ -309,8 +309,8 @@ export function LiveModule({
           const tok = await agoraRes.json();
           setRtcStatus(
             tok.agoraConfigured
-              ? `Agora RTC · ${tok.projectName || 'Pool'}`
-              : `مزامنة البث · ${tok.projectName || 'NOX Pool'}`,
+              ? `إعداد Agora متاح — اتصال الوسائط يحتاج تفعيل SDK · ${tok.projectName || 'Pool'}`
+              : `مزامنة حالة الغرفة فقط — اتصال الفيديو غير متاح · ${tok.projectName || 'NOX Pool'}`,
           );
         }
 

@@ -586,3 +586,62 @@ export const upgradeNoxVip = onCall(
     });
   },
 );
+
+
+export const unlockPaidNoxVideo = onCall(
+  { region: 'us-central1', maxInstances: 20 },
+  async (request) => {
+    const uid = request.auth?.uid;
+    if (!uid) throw new HttpsError('unauthenticated', 'يجب تسجيل الدخول أولاً.');
+    const videoId = cleanText(request.data?.videoId, 1, 128);
+    const key = 'video_unlock:' + videoId;
+    const opId = operationDocId(uid, key);
+    const videoRef = firestore.collection('videos').doc(videoId);
+    const buyerWalletRef = firestore.collection('wallets').doc(uid);
+    const buyerProfileRef = firestore.collection('users_public').doc(uid);
+    const unlockRef = firestore.collection('video_unlocks').doc(videoId + '_' + uid);
+    const opRef = firestore.collection('wallet_operations').doc(opId);
+    const debitRef = firestore.collection('wallet_transactions').doc(opId + '_debit');
+    return firestore.runTransaction(async (tx) => {
+      const [video, buyerWallet, buyerProfile, unlock, op] = await Promise.all([
+        tx.get(videoRef), tx.get(buyerWalletRef), tx.get(buyerProfileRef), tx.get(unlockRef), tx.get(opRef),
+      ]);
+      if (!video.exists) throw new HttpsError('not-found', 'الفيديو غير موجود.');
+      const data = video.data()!;
+      const authorUid = cleanText(data.authorUid, 1, 128);
+      if (authorUid === uid) return { status: 'author_access', duplicate: false };
+      if (data.isPaid !== true) throw new HttpsError('failed-precondition', 'هذا الفيديو ليس مدفوعاً.');
+      if (unlock.exists || op.exists) return { status: 'already_unlocked', duplicate: true };
+      if (!buyerWallet.exists || !buyerProfile.exists) throw new HttpsError('failed-precondition', 'محفظتك غير مهيأة.');
+      const price = safeWalletAmount(data.priceNxc);
+      if (price <= 0 || price > 100000) throw new HttpsError('failed-precondition', 'سعر الفيديو غير صالح.');
+      const buyer = buyerWallet.data()!;
+      const balance = safeWalletAmount(buyer.balanceNxc);
+      const spent = safeWalletAmount(buyer.totalSpentNxc);
+      if (balance < price) throw new HttpsError('failed-precondition', 'رصيد NXC غير كافٍ.');
+      const creatorWalletRef = firestore.collection('wallets').doc(authorUid);
+      const creatorWallet = await tx.get(creatorWalletRef);
+      if (!creatorWallet.exists) throw new HttpsError('failed-precondition', 'محفظة صاحب الفيديو غير مهيأة؛ لم يتم الخصم.');
+      const creator = creatorWallet.data()!;
+      const creatorBalance = safeWalletAmount(creator.balanceNxc);
+      const creatorEarned = safeWalletAmount(creator.totalEarnedNxc);
+      const creatorDiamonds = safeWalletAmount(creator.earningsDiamonds || 0);
+      const now = FieldValue.serverTimestamp();
+      tx.update(buyerWalletRef, { balanceNxc: balance - price, totalSpentNxc: spent + price, updatedAt: now });
+      tx.update(creatorWalletRef, {
+        balanceNxc: creatorBalance + price, totalEarnedNxc: creatorEarned + price,
+        earningsDiamonds: creatorDiamonds + price * 10, updatedAt: now,
+      });
+      tx.create(unlockRef, { userId: uid, videoId, authorUid, amountNxc: price, createdAt: now });
+      tx.update(videoRef, { unlocksCount: FieldValue.increment(1) });
+      tx.create(debitRef, { uid, counterpartyUid: authorUid, type: 'video_unlock', amountNxc: price, direction: 'debit', referenceId: videoId, idempotencyKey: key + ':debit', note: 'فتح فيديو مدفوع', createdAt: now });
+      tx.create(firestore.collection('wallet_transactions').doc(opId + '_credit'), {
+        uid: authorUid, counterpartyUid: uid, type: 'video_earning', amountNxc: price,
+        direction: 'credit', referenceId: videoId, idempotencyKey: key + ':credit',
+        note: 'أرباح فيديو مدفوع', createdAt: now,
+      });
+      tx.create(opRef, { uid, type: 'video_unlock', videoId, amountNxc: price, createdAt: now });
+      return { status: 'unlocked', duplicate: false, amountNxc: price };
+    });
+  },
+);

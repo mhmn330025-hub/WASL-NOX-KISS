@@ -38,7 +38,7 @@ test('gift sender identity is bound to the Firebase token, not request JSON', as
   const block = routeBlock(source, 'post', '/api/v1/nxc-wallet/gifts/send');
   assert.match(block, /const senderUid = await getVerifiedFirebaseUid\(req\)/);
   assert.match(block, /sendNoxGift\(senderUid/);
-  assert.doesNotMatch(block, /senderUid\s*[,}:]/);
+  assert.match(block, /const \{ recipientUid, giftId, contextLabel, liveSessionId, idempotencyKey \} = req\.body/);
 });
 
 test('financial admin endpoints authenticate an admin before every privileged operation', async () => {

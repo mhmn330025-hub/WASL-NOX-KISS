@@ -3676,10 +3676,13 @@ app.post('/api/v1/nxc-wallet/recharge/requests', async (req: Request, res: Respo
   const uid = await getVerifiedFirebaseUid(req);
   if (!uid) { res.status(401).json({ error: 'جلسة Firebase غير صالحة.' }); return; }
   const { packageId, currencyCode, localAmount, senderPhone, transferReference, idempotencyKey } = req.body ?? {};
-  if (typeof packageId !== 'string' || typeof currencyCode !== 'string' ||
-      typeof localAmount !== 'number' || typeof senderPhone !== 'string' ||
-      typeof transferReference !== 'string' || typeof idempotencyKey !== 'string') {
-    res.status(400).json({ error: 'بيانات طلب الشحن غير مكتملة.' }); return;
+  if (typeof packageId !== 'string' || !/^[a-z0-9_-]{1,40}$/i.test(packageId) ||
+      typeof currencyCode !== 'string' || !/^[A-Z]{3}$/.test(currencyCode) ||
+      typeof localAmount !== 'number' || !Number.isFinite(localAmount) || localAmount <= 0 || localAmount > 1e9 ||
+      typeof senderPhone !== 'string' || senderPhone.trim().length < 7 || senderPhone.length > 24 ||
+      typeof transferReference !== 'string' || transferReference.trim().length < 4 || transferReference.length > 120 ||
+      typeof idempotencyKey !== 'string' || idempotencyKey.length < 16 || idempotencyKey.length > 128) {
+    res.status(400).json({ error: 'بيانات طلب الشحن غير صالحة.' }); return;
   }
   if (!checkRateLimit(`nxc-recharge:${uid}`, 5, 60_000)) {
     res.status(429).json({ error: 'طلبات الشحن كثيرة. حاول بعد قليل.' }); return;
@@ -3695,7 +3698,9 @@ app.post('/api/v1/nxc-wallet/recharge/requests', async (req: Request, res: Respo
     });
     res.status(201).json({ ...result, ok: true });
   } catch {
-    res.status(400).json({ error: 'تعذر تسجيل طلب الشحن. راجع الباقة ورقم التحويل وتأكد من عدم إرسال المرجع مسبقاً.' });
+    // A provider/database failure is not a client validation error. Fail closed
+    // and let the client retry without implying that the submitted transfer is invalid.
+    res.status(503).json({ error: 'تعذر الوصول إلى خدمة تسجيل الشحن حالياً. حاول مرة أخرى لاحقاً.' });
   }
 });
 
@@ -3726,8 +3731,9 @@ app.put('/api/v1/nxc-wallet/admin/payment-settings', async (req: Request, res: R
     return;
   }
   const { destinationNumber, instructions } = req.body ?? {};
-  if (typeof destinationNumber !== 'string' ||
-      (instructions !== undefined && typeof instructions !== 'string')) {
+  if (typeof destinationNumber !== 'string' || destinationNumber.length > 30 ||
+      (destinationNumber.trim() !== '' && !/^[0-9+() -]{8,30}$/.test(destinationNumber.trim())) ||
+      (instructions !== undefined && (typeof instructions !== 'string' || instructions.length > 600))) {
     res.status(400).json({ error: 'بيانات إعداد الدفع غير صالحة.' });
     return;
   }
@@ -3739,7 +3745,7 @@ app.put('/api/v1/nxc-wallet/admin/payment-settings', async (req: Request, res: R
     const settings = await setNoxPaymentSettings(admin.uid, destinationNumber, instructions);
     res.status(200).json({ ok: true, settings });
   } catch {
-    res.status(400).json({ error: 'تعذر حفظ إعدادات Vodafone Cash. راجع الرقم والتعليمات.' });
+    res.status(503).json({ error: 'تعذر الوصول إلى خدمة إعدادات الدفع حالياً. حاول مرة أخرى لاحقاً.' });
   }
 });
 

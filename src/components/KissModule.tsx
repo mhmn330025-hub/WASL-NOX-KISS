@@ -114,6 +114,7 @@ export function KissModule({
 
   useEffect(() => {
     loadRooms();
+    const roomRefreshTimer = window.setInterval(() => { void loadRooms(); }, 5000);
     const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
     wsRef.current = ws;
@@ -186,6 +187,7 @@ export function KissModule({
     };
 
     return () => {
+      window.clearInterval(roomRefreshTimer);
       ws.close();
       wsRef.current = null;
     };
@@ -265,7 +267,7 @@ export function KissModule({
       if (r.playerCount >= r.maxPlayers) return false;
       return true;
     });
-    const pool = eligible.length > 0 ? eligible : rooms.filter((r) => r.playerCount < r.maxPlayers);
+    const pool = eligible;
     if (pool.length === 0) {
       setError('جميع الغرف ممتلئة حالياً.');
       return;

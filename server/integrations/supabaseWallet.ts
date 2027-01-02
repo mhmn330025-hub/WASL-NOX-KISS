@@ -113,5 +113,10 @@ export async function getNoxWallet(
       typeof value.updatedAt !== 'string') {
     throw new Error('Supabase returned an invalid wallet response');
   }
-  return value as NoxWalletSnapshot;
+  return {
+    balanceNxc: value.balanceNxc as number,
+    totalEarnedNxc: value.totalEarnedNxc as number,
+    totalSpentNxc: value.totalSpentNxc as number,
+    updatedAt: value.updatedAt,
+  };
 }

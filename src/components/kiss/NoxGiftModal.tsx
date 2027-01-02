@@ -133,34 +133,16 @@ export const NoxGiftModal: FC<NoxGiftModalProps> = ({
 
     setSending(true);
     try {
-      if (session.authMode === 'firebase') {
-        await sendGiftAtomic({
-          sender: session.profile,
-          recipientUid: targetUid || hostUid,
-          recipientName: targetName,
-          gift: selectedGift,
-          contextLabel: 'NOX KISS',
-        });
-      } else {
-        const res = await fetch('/api/v1/wallet/gift', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            ...(session.token ? { Authorization: `Bearer ${session.token}` } : {}),
-          },
-          body: JSON.stringify({
-            recipientUid: targetUid || hostUid,
-            recipientName: targetName,
-            giftId: selectedGift.id,
-            giftName: selectedGift.name,
-            amountNxc: selectedGift.priceNxc,
-            contextLabel: 'NOX KISS',
-            idempotencyKey: `kiss_gift_${session.uid}_${Date.now()}`,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || 'تعذر خصم رصيد الهدية.');
+      if (session.authMode !== 'firebase') {
+        throw new Error('إرسال الهدايا يتطلب تسجيل الدخول بحساب Firebase ومحفظة NXC الموحدة.');
       }
+      await sendGiftAtomic({
+        sender: session.profile,
+        recipientUid: targetUid || hostUid,
+        recipientName: targetName,
+        gift: selectedGift,
+        contextLabel: 'NOX KISS',
+      });
 
       playGiftSound();
       onRefreshWallet?.();

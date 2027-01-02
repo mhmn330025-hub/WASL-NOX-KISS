@@ -40,7 +40,6 @@ export const db: Firestore = dbInstance;
 export const auth = getAuth(app);
 export const googleProvider = new GoogleAuthProvider();
 const functions = getFunctions(app, 'us-central1');
-const ensureWelcomeWalletCall = httpsCallable<void, { granted: boolean; amountNxc: number; status: string }>(functions, 'ensureWelcomeWallet');
 const submitOrangeCashRechargeCall = httpsCallable<{ amountNxc: number; amountEgp: number; senderPhone: string; transferReference: string }, { requestId: string; status: string; duplicate: boolean }>(functions, 'submitOrangeCashRecharge');
 const reviewOrangeCashRechargeCall = httpsCallable<{ requestId: string; decision: 'approve' | 'reject'; reviewNote?: string }, { status: string; duplicate: boolean }>(functions, 'reviewOrangeCashRecharge');
 const submitCreatorPayoutCall = httpsCallable<{ diamondsRequested: number; method: string; destination: string; idempotencyKey: string }, { requestId: string; status: string; duplicate: boolean }>(functions, 'submitCreatorPayout');
@@ -67,9 +66,20 @@ export async function reviewCreatorPayout(data: { requestId: string; status: 'ap
   return result.data;
 }
 
-export async function ensureWelcomeWallet(): Promise<{ granted: boolean; amountNxc: number; status: string }> {
-  const result = await ensureWelcomeWalletCall();
-  return result.data;
+export async function ensureWelcomeWallet(): Promise<{ granted: boolean; amountNxc: number; status: string; balanceNxc: number }> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('يجب تسجيل الدخول أولاً.');
+  const token = await user.getIdToken();
+  const response = await fetch('/api/v1/wallet/bootstrap', {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  if (!response.ok) throw new Error('خدمة محفظة NXC غير متاحة حالياً.');
+  const payload = await response.json() as { wallet?: { granted: boolean; amountNxc: number; status: string; balanceNxc: number } };
+  if (!payload.wallet || !Number.isSafeInteger(payload.wallet.balanceNxc)) {
+    throw new Error('استجابة المحفظة غير صالحة.');
+  }
+  return payload.wallet;
 }
 
 // Email/password auth deliberately does not send an email-verification message.

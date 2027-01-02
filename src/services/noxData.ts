@@ -2239,33 +2239,34 @@ export async function fetchNxcPackages(_includeInactive = false): Promise<NoxPac
 }
 
 export async function fetchSystemSettings(): Promise<NoxSystemSettings> {
-  try {
-    const snap = await getDoc(doc(db, 'system_settings', 'global'));
-    if (!snap.exists()) {
-      return {
-        id: 'global',
-        orangeCashNumber: '',
-        orangeCashInstructions:
-          'قم بالتحويل إلى رقم Vodafone Cash المعتمد ثم أدخل قيمة الشحن والرقم المرجعي للعملية لإرسال الطلب للمراجعة الإدارية.',
-        liveEnabled: true,
-        gamesMaxRooms: 100,
-        gamesMaxPlayersPerRoom: 10,
-        updatedAt: new Date().toISOString(),
-      };
-    }
-    const d = snap.data();
-    return {
-      id: snap.id,
-      ...(d as Omit<NoxSystemSettings, 'id' | 'updatedAt'>),
-      // Never surface the historical demo Orange Cash number as a real payment destination.
-      orangeCashNumber: d.orangeCashNumber === '01200000000'
-        ? ''
-        : (typeof d.orangeCashNumber === 'string' ? d.orangeCashNumber : ''),
-      updatedAt: toIso(d.updatedAt),
-    };
-  } catch (err) {
-    handleFirestoreError(err, OperationType.GET, 'system_settings/global');
+  const user = auth.currentUser;
+  if (!user) throw new Error('يجب تسجيل الدخول لقراءة إعدادات المنصة.');
+  const token = await user.getIdToken();
+  const [snap, paymentResponse] = await Promise.all([
+    getDoc(doc(db, 'system_settings', 'global')),
+    fetch('/api/v1/nxc-wallet/payment-settings', {
+      headers: { Authorization: `Bearer ${token}` },
+    }),
+  ]);
+  if (!paymentResponse.ok) throw new Error('إعدادات Vodafone Cash غير متاحة من Supabase.');
+  const paymentPayload = await paymentResponse.json() as {
+    settings?: { destinationNumber?: string; instructions?: string };
+  };
+  const payment = paymentPayload.settings;
+  if (!payment || typeof payment.destinationNumber !== 'string' || typeof payment.instructions !== 'string') {
+    throw new Error('إعدادات الدفع المستلمة من Supabase غير صالحة.');
   }
+  const d = snap.exists() ? snap.data() : {};
+  return {
+    id: 'global',
+    orangeCashNumber: payment.destinationNumber,
+    orangeCashInstructions: payment.instructions,
+    liveEnabled: typeof d.liveEnabled === 'boolean' ? d.liveEnabled : true,
+    gamesMaxRooms: Number.isSafeInteger(d.gamesMaxRooms) ? d.gamesMaxRooms : 100,
+    gamesMaxPlayersPerRoom: Number.isSafeInteger(d.gamesMaxPlayersPerRoom) ? d.gamesMaxPlayersPerRoom : 10,
+    updatedBy: typeof d.updatedBy === 'string' ? d.updatedBy : undefined,
+    updatedAt: toIso(d.updatedAt),
+  };
 }
 
 export async function sendGiftAtomic(params: {
@@ -3157,9 +3158,29 @@ export async function adminSaveSystemSettings(
   _adminEmail: string,
   settings: Omit<NoxSystemSettings, 'id' | 'updatedAt' | 'updatedBy'>,
 ): Promise<void> {
+  const user = auth.currentUser;
+  if (!user) throw new Error('يجب تسجيل الدخول كمدير.');
+  const token = await user.getIdToken();
+  const paymentResponse = await fetch('/api/v1/nxc-wallet/admin/payment-settings', {
+    method: 'PUT',
+    headers: {
+      Authorization: `Bearer ${token}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      destinationNumber: settings.orangeCashNumber,
+      instructions: settings.orangeCashInstructions || '',
+    }),
+  });
+  if (!paymentResponse.ok) {
+    const payload = await paymentResponse.json().catch(() => ({})) as { error?: string };
+    throw new Error(payload.error || 'تعذر حفظ إعدادات Vodafone Cash في Supabase.');
+  }
   await setDoc(doc(db, 'system_settings', 'global'), {
-    ...settings,
-    updatedBy: auth.currentUser?.uid || '',
+    liveEnabled: settings.liveEnabled,
+    gamesMaxRooms: settings.gamesMaxRooms,
+    gamesMaxPlayersPerRoom: settings.gamesMaxPlayersPerRoom,
+    updatedBy: user.uid,
     updatedAt: serverTimestamp(),
   }, { merge: true });
 }
